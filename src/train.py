@@ -1,0 +1,251 @@
+"""Entrena un experimento en un fold y guarda checkpoint, OOF, predicción de test y log.
+
+    python -m src.train --exp B2 --fold F1 --seed 0
+    python -m src.train --exp B2 --fold F1 --set epochs=5 lr=1e-3
+    python -m src.train --exp B2 --fold F1 --overfit        # sanity check: sobreajustar un batch
+    python -m src.train --exp B2 --fold full --set epochs=28  # reentrenar con el 100 %
+
+Todo el dataset vive en la GPU; los batches se arman por índice (sin DataLoader).
+"""
+import argparse
+import json
+import os
+import random
+import time
+
+import numpy as np
+import torch
+
+from .config import get_config
+from .data import ROOT, fold_masks, load, windows
+from .features import (climatology, fit_lapse, interp_to_wrf, make_grid, physical_base,
+                       stack_static, static_features, x_stats)
+from .losses import make_loss
+from .metric import eval_mask, hour, official_score, relative_score
+from .models.starter import StarterNet
+
+ART = os.path.join(ROOT, 'artifacts')
+
+
+def seed_all(s):
+    random.seed(s); np.random.seed(s); torch.manual_seed(s); torch.cuda.manual_seed_all(s)
+    torch.backends.cudnn.benchmark = False
+    torch.backends.cudnn.deterministic = True
+
+
+# ---------------------------------------------------------------------------
+# Preparación (todas las stats salen SOLO del train del fold)
+# ---------------------------------------------------------------------------
+def prepare(cfg, fold, d=None):
+    d = d or load()
+    Xtr, Ytr, ttr, Xte, tte, st = d['Xtr'], d['Ytr'], d['ttr'], d['Xte'], d['tte'], d['static']
+    trn, val = fold_masks(ttr, fold)
+    grid = make_grid(st)
+    dz = static_features(st)['dz']
+
+    mu_x, sd_x = x_stats(Xtr[trn])
+    clim = climatology(Ytr[trn], ttr[trn])
+    It_tr, It_te = interp_to_wrf(Xtr, grid), interp_to_wrf(Xte, grid)
+    lapse = fit_lapse(It_tr[trn], Ytr[trn], dz)
+    Btr, Bte = physical_base(It_tr, dz, lapse), physical_base(It_te, dz, lapse)
+
+    if cfg.target == 'clim':
+        Rtr, Rte = clim[hour(ttr)], clim[hour(tte)]
+    elif cfg.target == 'base':
+        Rtr, Rte = Btr, Bte
+    else:
+        raise ValueError(cfg.target)
+    sd_y = (Ytr[trn] - Rtr[trn]).std((0, 1, 2)).astype(np.float32)
+
+    mu_v, sd_v = Ytr[trn].mean((0, 1, 2)), Ytr[trn].std((0, 1, 2))   # para normalizar inputs aux
+    def aux_of(t, B):
+        parts = []
+        for a in cfg.aux:
+            src = {'clim': clim[hour(t)], 'base': B}[a]
+            parts.append(((src - mu_v) / sd_v).transpose(0, 3, 1, 2))
+        return np.concatenate(parts, 1).astype(np.float32) if parts else None
+
+    Wtr = (windows(Xtr, ttr, cfg.lags) - mu_x) / sd_x
+    Wte = (windows(Xte, tte, cfg.lags) - mu_x) / sd_x
+    return dict(
+        trn=trn, val=val, ttr=ttr, tte=tte, Ytr=Ytr, grid=grid,
+        static=stack_static(st, cfg.static_feats), Wtr=Wtr, Wte=Wte, Rtr=Rtr, Rte=Rte,
+        Atr=aux_of(ttr, Btr), Ate=aux_of(tte, Bte), sd_y=sd_y, clim=clim,
+        stats=dict(mu_x=mu_x, sd_x=sd_x, sd_y=sd_y, lapse=lapse, mu_v=mu_v, sd_v=sd_v),
+    )
+
+
+def build_model(cfg, p):
+    n_aux = 0 if p['Atr'] is None else p['Atr'].shape[1]
+    if cfg.model == 'starter':
+        return StarterNet(p['grid'], p['static'], n_lags=len(cfg.lags), n_aux=n_aux,
+                          gfs_interp=cfg.gfs_interp, w=cfg.width, n_static_learn=cfg.n_static_learn)
+    raise ValueError(cfg.model)
+
+
+class GPUData:
+    """Tensores en el dispositivo; batch(idx) arma (x, h, aux, ref)."""
+    def __init__(self, W, t, R, A, dev, Y=None):
+        T = lambda a: None if a is None else torch.as_tensor(a, dtype=torch.float32, device=dev)
+        self.W, self.R, self.A, self.Y = T(W), T(R), T(A), T(Y)
+        self.h = torch.as_tensor(hour(t), device=dev)
+
+    def batch(self, idx):
+        idx = torch.as_tensor(idx, device=self.W.device)
+        return (self.W[idx], self.h[idx], None if self.A is None else self.A[idx], self.R[idx],
+                None if self.Y is None else self.Y[idx])
+
+
+@torch.no_grad()
+def predict(model, data, idx, sd, amp=False, bs=128):
+    model.eval(); out = []
+    for s in range(0, len(idx), bs):
+        x, h, a, r, _ = data.batch(idx[s:s + bs])
+        with torch.autocast('cuda', dtype=torch.float16, enabled=amp):
+            o = model(x, h, a)
+        out.append((r + o.float() * sd).cpu().numpy())
+    P = np.concatenate(out)
+    P[..., 0] = np.clip(P[..., 0], 0, 100)
+    return P
+
+
+def run(cfg, fold, seed, d=None, save=True, verbose=True):
+    seed_all(seed)
+    dev = 'cuda' if torch.cuda.is_available() else 'cpu'
+    amp = cfg.amp and dev == 'cuda'
+    p = prepare(cfg, fold, d)
+    tr = GPUData(p['Wtr'], p['ttr'], p['Rtr'], p['Atr'], dev, p['Ytr'])
+    te = GPUData(p['Wte'], p['tte'], p['Rte'], p['Ate'], dev)
+    sd = torch.as_tensor(p['sd_y'], device=dev)
+    itr, ival = np.where(p['trn'])[0], np.where(p['val'])[0]
+    tval = p['ttr'][ival]; Yval = p['Ytr'][ival]
+
+    model = build_model(cfg, p).to(dev)
+    ema = None
+    if cfg.ema > 0:
+        ema = torch.optim.swa_utils.AveragedModel(
+            model, multi_avg_fn=torch.optim.swa_utils.get_ema_multi_avg_fn(cfg.ema))
+    opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=cfg.wd)
+    steps = cfg.epochs * int(np.ceil(len(itr) / cfg.bs))
+    if cfg.sched == 'onecycle':
+        sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=cfg.lr, total_steps=steps)
+    else:
+        wu = max(1, int(cfg.warmup * steps))
+        f = lambda s: (s + 1) / wu if s < wu else 0.5 * (1 + np.cos(np.pi * (s - wu) / max(1, steps - wu)))
+        sched = torch.optim.lr_scheduler.LambdaLR(opt, f)
+    scaler = torch.amp.GradScaler('cuda', enabled=amp)
+    loss_fn = make_loss(cfg.loss, sd)
+    n_par = sum(q.numel() for q in model.parameters())
+    if verbose:
+        print(f'[{cfg.exp}|{fold}|s{seed}] params {n_par/1e6:.2f}M · train {len(itr)} · val {len(ival)} · '
+              f'lapse γ={p["stats"]["lapse"]["gamma"]*1000:.2f} K/km · dev {dev}', flush=True)
+
+    hist, best, best_state, best_ep, bad = [], -9e9, None, -1, 0
+    for ep in range(cfg.epochs):
+        model.train(); t0 = time.time(); perm = np.random.permutation(itr); tot = 0.0
+        for s in range(0, len(perm), cfg.bs):
+            x, h, a, r, y = tr.batch(perm[s:s + cfg.bs])
+            if cfg.noise > 0:
+                x = x + cfg.noise * torch.randn_like(x)
+            yt = (y - r) / sd
+            with torch.autocast('cuda', dtype=torch.float16, enabled=amp):
+                out = model(x, h, a)
+            loss = loss_fn(out.float(), yt)
+            opt.zero_grad(set_to_none=True)
+            scaler.scale(loss).backward(); scaler.step(opt); scaler.update(); sched.step()
+            if ema is not None:
+                ema.update_parameters(model)
+            tot += loss.item() * len(x)
+        if dev == 'cuda':
+            torch.cuda.synchronize()
+        rec = dict(ep=ep + 1, loss=tot / len(perm), sec=time.time() - t0)
+        evm = ema.module if ema is not None else model
+        if len(ival):
+            P = predict(evm, tr, ival, sd, amp)
+            sc, rm = official_score(P, Yval, tval)
+            rec.update(score=sc, rel=relative_score(P, Yval, tval, p['clim']), rmse=rm)
+            if sc > best:
+                best, best_ep, bad = sc, ep + 1, 0
+                best_state = {k: v.detach().clone() for k, v in evm.state_dict().items()}
+            else:
+                bad += 1
+        hist.append(rec)
+        if verbose:
+            s = f'  ep {ep+1:02d} · loss {rec["loss"]:.4f} · {rec["sec"]:.1f}s'
+            if 'score' in rec:
+                s += f' · oficial {rec["score"]:.4f} · rel {rec["rel"]:.4f} · {rec["rmse"]}'
+            print(s, flush=True)
+        if cfg.patience and bad >= cfg.patience:
+            break
+
+    if best_state is None:                      # fold 'full': última época
+        best_state = {k: v.detach().clone() for k, v in evm.state_dict().items()}
+        best_ep = len(hist)
+    evm.load_state_dict(best_state)
+
+    tag = f'{cfg.exp}_{fold}_s{seed}'
+    res = dict(tag=tag, exp=cfg.exp, fold=fold, seed=seed, best_ep=best_ep, params=n_par,
+               sec_per_epoch=float(np.mean([h['sec'] for h in hist])), cfg=cfg.to_dict())
+    m_val = eval_mask(tval)
+    m_te = eval_mask(p['tte'])
+    if len(ival):
+        P = predict(evm, tr, ival, sd, amp)
+        sc, rm = official_score(P, Yval, tval)
+        res.update(score=sc, rel=relative_score(P, Yval, tval, p['clim']), rmse=rm)
+    Pte = predict(evm, te, np.arange(len(p['tte'])), sd, amp)
+
+    if save:
+        for sub in ('ckpt', 'oof', 'test', 'logs'):
+            os.makedirs(os.path.join(ART, sub), exist_ok=True)
+        torch.save(best_state, os.path.join(ART, 'ckpt', f'{tag}.pt'))
+        if len(ival):
+            np.savez(os.path.join(ART, 'oof', f'{tag}.npz'), P=P[m_val], times=tval[m_val])
+        np.savez(os.path.join(ART, 'test', f'{tag}.npz'), P=Pte[m_te], times=p['tte'][m_te])
+        st = {k: (v if not isinstance(v, np.ndarray) else v.tolist()) for k, v in p['stats'].items()}
+        with open(os.path.join(ART, 'logs', f'{tag}.json'), 'w') as f:
+            json.dump(dict(res, hist=hist, stats=st), f, indent=1, default=float)
+    if verbose and 'score' in res:
+        print(f'==> {tag}: oficial {res["score"]:.4f} · rel {res["rel"]:.4f} · {res["rmse"]} · '
+              f'mejor ép {best_ep} · {res["sec_per_epoch"]:.1f}s/ép', flush=True)
+    return res
+
+
+def overfit_one_batch(cfg, fold, steps=600, d=None):
+    """Sanity check: la pérdida sobre un único batch fijo debe ir a ~0."""
+    seed_all(0)
+    dev = 'cuda' if torch.cuda.is_available() else 'cpu'
+    p = prepare(cfg, fold, d)
+    tr = GPUData(p['Wtr'], p['ttr'], p['Rtr'], p['Atr'], dev, p['Ytr'])
+    sd = torch.as_tensor(p['sd_y'], device=dev)
+    model = build_model(cfg, p).to(dev)
+    opt = torch.optim.Adam(model.parameters(), lr=1e-3)
+    idx = np.where(p['trn'])[0][:cfg.bs]
+    x, h, a, r, y = tr.batch(idx)
+    yt = (y - r) / sd
+    for s in range(steps + 1):
+        loss = torch.nn.functional.mse_loss(model(x, h, a), yt)
+        opt.zero_grad(); loss.backward(); opt.step()
+        if s % 100 == 0:
+            print(f'  paso {s:4d} · mse normalizado {loss.item():.5f}', flush=True)
+    return loss.item()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--exp', default='B2')
+    ap.add_argument('--fold', default='F1')
+    ap.add_argument('--seed', type=int, nargs='+', default=[0])
+    ap.add_argument('--set', nargs='*', default=[], help='overrides key=value')
+    ap.add_argument('--overfit', action='store_true')
+    a = ap.parse_args()
+    cfg = get_config(a.exp, **dict(kv.split('=', 1) for kv in a.set))
+    d = load()
+    if a.overfit:
+        overfit_one_batch(cfg, a.fold, d=d)
+        return
+    for s in a.seed:
+        run(cfg, a.fold, s, d=d)
+
+
+if __name__ == '__main__':
+    main()
