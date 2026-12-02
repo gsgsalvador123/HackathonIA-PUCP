@@ -1,0 +1,126 @@
+"""Genera train/submission_notebook.ipynb autocontenido a partir de src/ (mismo código que se validó).
+
+    python train/build_notebook.py --weights artifacts/ens/weights_final.json \
+        --member E5b:10 --member S1w128:10 --member E2r1:5 --member U1d2:5 --member E3b:5
+
+El notebook no depende de src/ ni de internet: copia los módulos en celdas, entrena con el 100 % del train,
+arma el ensamble con los pesos por variable (elegidos por hill climbing sobre la validación F1),
+escribe submission.csv y guarda los pesos en models/ en el formato que carga app/modelo.py.
+"""
+import argparse
+import json
+import re
+from pathlib import Path
+
+import nbformat as nbf
+
+RAIZ = Path(__file__).resolve().parent.parent
+SRC = RAIZ / 'src'
+MODULOS = ['metric.py', 'data.py', 'features.py', 'config.py', 'losses.py', 'models/starter.py',
+           'models/unet.py', 'train.py', 'final.py']
+
+
+def limpiar(codigo: str) -> str:
+    out, saltar = [], False
+    for linea in codigo.splitlines():
+        if re.match(r'^from \.+[\w.]* import', linea) or re.match(r'^from \.+ import', linea):
+            # imports relativos de varias líneas: se descartan hasta cerrar el paréntesis
+            saltar = '(' in linea and ')' not in linea
+            continue
+        if saltar:
+            saltar = ')' not in linea
+            continue
+        if linea.startswith("if __name__ == '__main__':"):
+            break
+        out.append(linea)
+    return '\n'.join(out).strip() + '\n'
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--weights', required=True)
+    ap.add_argument('--member', action='append', required=True, help='EXP:semillas')
+    a = ap.parse_args()
+    wj = json.loads(Path(a.weights).read_text())
+    W = {e: w for e, w in zip(wj['exps'], wj['W'])}
+    miembros = [(m.split(':')[0], int(m.split(':')[1])) for m in a.member]
+    for e, _ in miembros:
+        assert e in W, f'{e} no está en los pesos'
+
+    nb = nbf.v4.new_notebook()
+    C = nb.cells
+    md = lambda s: C.append(nbf.v4.new_markdown_cell(s))
+    code = lambda s: C.append(nbf.v4.new_code_cell(s))
+
+    md("""# Hackathon IA PUCP 2026 · Notebook de la submission final
+
+Reproduce de punta a punta, **solo con la data oficial**, el modelo de nuestra submission final y los pesos que usa el producto (RanchaAlerta).
+
+1. Carga de la data y funciones (mismo código que el harness `src/` con el que se validó).
+2. Entrenamiento con el **100 % del train** de cada miembro del ensamble y sus semillas.
+3. Ensamble con **pesos por variable** (hill climbing sobre la validación fuera de tiempo F1: val 16–30 jun, train < 15 jun).
+4. `submission.csv` con verificaciones.
+5. Pesos en `models/` (`state_dict`, stats y `config.json`) en el formato de `app/modelo.py`.
+
+**En Kaggle:** *Settings → Accelerator → GPU T4*. Semillas fijas. Rutas relativas. Variable `QUICK=1` para una prueba rápida (1 semilla, 1 época).""")
+    code("""import os, glob, json, random, time, zipfile
+import numpy as np, pandas as pd, torch, torch.nn as nn, torch.nn.functional as F
+from dataclasses import asdict, dataclass, fields
+
+QUICK = os.environ.get('QUICK') == '1'
+# Raíz del repositorio: este notebook vive en train/
+ROOT = os.environ.get('NB_ROOT') or (os.path.abspath('..') if os.path.basename(os.getcwd()) == 'train' else os.getcwd())
+print('torch', torch.__version__, '· cuda', torch.cuda.is_available(), '· QUICK', QUICK, '· ROOT', ROOT)""")
+    md('## 1. Funciones (copiadas de `src/`)')
+    for mod in MODULOS:
+        texto = limpiar((SRC / mod).read_text(encoding='utf-8'))
+        if mod == 'data.py':
+            texto = texto.replace("ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\n", '')
+        if mod == 'train.py':
+            texto = texto.replace("ART = os.path.join(ROOT, 'artifacts')", "ART = os.path.join(ROOT, 'artifacts_notebook')")
+        code(f'# ---- src/{mod} ----\n' + texto)
+
+    md('## 2. Configuración del ensamble final\n\nMiembros, semillas y pesos por variable (RH, T, U, V). Los pesos salen del hill climbing sobre las predicciones de validación F1 (ver `experiments.md`).')
+    code('MIEMBROS = ' + json.dumps({e: n for e, n in miembros}) + '\n'
+         'PESOS = ' + json.dumps({e: [round(x, 6) for x in W[e]] for e, _ in miembros}) + '\n'
+         "for e in MIEMBROS: print(e, get_config(e).to_dict())")
+    md('## 3. Entrenamiento con el 100 % del train')
+    code("""d = load()
+print('train', d['Xtr'].shape, d['Ytr'].shape, '· test', d['Xte'].shape)
+t0 = time.time()
+for exp, n in MIEMBROS.items():
+    cfg = get_config(exp, **({'epochs': 1} if QUICK else {}))
+    for s in range(1 if QUICK else n):
+        r = run(cfg, 'full', s, d=d, verbose=False)
+        print(f'{exp} semilla {s}: {r["best_ep"]} épocas · {r["sec_per_epoch"]:.1f} s/época · {(time.time()-t0)/60:.1f} min acumulados', flush=True)
+print('Entrenamiento total:', round((time.time() - t0) / 60, 1), 'min')""")
+    md('## 4. Pesos del producto (`models/`) y ensamble\n\nLos `state_dict` se guardan en fp16 (sin optimizador) y **la predicción de test se hace con esos mismos pesos redondeados**: el producto (`app/modelo.py`) reproduce exactamente la submission (`app/test_consistencia.py`).')
+    code("""if QUICK:
+    MIEMBROS = {e: 1 for e in MIEMBROS}
+MODELS = os.path.join(ROOT, 'models'); os.makedirs(MODELS, exist_ok=True)
+for f in os.listdir(MODELS):                       # quita pesos de un ensamble anterior
+    if f.endswith('.pt') or f.startswith('stats_'):
+        os.remove(os.path.join(MODELS, f))
+P, t_eval = exportar_y_predecir(MIEMBROS, PESOS, d, MODELS, ART)""")
+    md('## 5. `submission.csv`')
+    code("""sample = pd.read_csv(find('sample_submission.csv'))
+pos = {k: i for i, k in enumerate(t_eval)}
+parts = sample['id'].str.split('_', expand=True)
+ti = parts[0].map(pos).values.astype(int); r_ = parts[1].astype(int).values; c_ = parts[2].astype(int).values
+sub = pd.DataFrame({'id': sample['id']})
+for k, v in enumerate(VARS):
+    sub[v] = P[ti, r_, c_, k].astype(np.float64).round(3)
+assert len(sub) == 646_800 and (sub['id'].values == sample['id'].values).all()
+assert not sub[VARS].isna().any().any() and sub['RH'].between(0, 100).all()
+sub.to_csv('submission.csv', index=False)
+with zipfile.ZipFile('submission.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+    z.write('submission.csv')
+print(sub.shape, {v: (round(sub[v].min(), 1), round(sub[v].max(), 1)) for v in VARS}); sub.head()""")
+    out = RAIZ / 'train' / 'submission_notebook.ipynb'
+    nb.metadata['kernelspec'] = {'name': 'python3', 'display_name': 'Python 3', 'language': 'python'}
+    nbf.write(nb, out)
+    print('Escrito', out, f'({len(C)} celdas)')
+
+
+if __name__ == '__main__':
+    main()

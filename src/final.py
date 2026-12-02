@@ -1,0 +1,97 @@
+"""Ensamble final: exporta los pesos a models/ (fp16) y genera la submission CON ESOS MISMOS PESOS.
+
+    python -m src.final --weights artifacts/ens/weights_final.json --member E5b:10 --member U1d2:2 ... \
+        --out submissions/final.csv
+
+Los state_dict se guardan en fp16 (la mitad del tamaño, models/ < 100 MB) y la predicción de test se hace
+con los pesos ya redondeados, así el producto (app/modelo.py) reproduce exactamente la submission.
+"""
+import argparse
+import json
+import os
+
+import numpy as np
+import torch
+
+from .config import get_config
+from .data import ROOT, load
+from .metric import VARS, eval_mask
+from .train import ART, GPUData, build_model, predict, prepare
+
+
+def redondear_fp16(sdict):
+    return {k: (v.detach().cpu().half() if v.is_floating_point() else v.detach().cpu()) for k, v in sdict.items()}
+
+
+def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', seeds_desde=0):
+    """miembros: {exp: n_semillas}; pesos: {exp: [wRH, wT, wU, wV]}. Devuelve (P_test_eval, times_eval)."""
+    os.makedirs(models_dir, exist_ok=True)
+    dev = 'cuda' if torch.cuda.is_available() else 'cpu'
+    check_idx = np.sort(np.random.default_rng(0).choice(len(d['ttr']), 20, replace=False))
+    m_te = eval_mask(d['tte'])
+    conf, Pte, Pchk = {'version': 2, 'dtype': 'float16', 'members': []}, 0, 0
+    wsum = np.array([pesos[e] for e in miembros], dtype=np.float64).sum(0)
+    for exp, n in miembros.items():
+        cfg = get_config(exp)
+        p = prepare(cfg, fold, d)
+        st = p['stats']
+        np.savez(os.path.join(models_dir, f'stats_{exp}.npz'), mu_x=st['mu_x'], sd_x=st['sd_x'], sd_y=st['sd_y'],
+                 clim_ref=p['clim_ref'], lapse_a=st['lapse']['a'], lapse_gamma=st['lapse']['gamma'],
+                 mu_v=st['mu_v'], sd_v=st['sd_v'])
+        tr = GPUData(p['Wtr'], p['ttr'], p['Rtr'], p['Atr'], dev, p['Ytr'])
+        te = GPUData(p['Wte'], p['tte'], p['Rte'], p['Ate'], dev)
+        sd = torch.as_tensor(p['sd_y'], device=dev)
+        files, Pm_te, Pm_chk = [], 0, 0
+        for s in range(seeds_desde, seeds_desde + n):
+            sdict = redondear_fp16(torch.load(os.path.join(art_dir, 'ckpt', f'{exp}_{fold}_s{s}.pt'), map_location='cpu'))
+            fn = f'{exp}_s{s}.pt'
+            torch.save(sdict, os.path.join(models_dir, fn))
+            files.append(fn)
+            net = build_model(cfg, p).to(dev)
+            net.load_state_dict({k: v.float() for k, v in sdict.items()})
+            Pm_te = Pm_te + predict(net, te, np.arange(len(d['tte'])), sd)[m_te]
+            Pm_chk = Pm_chk + predict(net, tr, check_idx, sd)
+        w = np.array(pesos[exp], dtype=np.float64) / wsum
+        Pte = Pte + (Pm_te / n) * w[None, None, None, :]
+        Pchk = Pchk + (Pm_chk / n) * w[None, None, None, :]
+        conf['members'].append(dict(name=exp, fold=fold, cfg=cfg.to_dict(), weights=files,
+                                    stats=f'stats_{exp}.npz', var_weights=list(map(float, pesos[exp]))))
+        print(f'{exp}: {n} semillas · pesos {np.round(w, 3)}', flush=True)
+    Pte = Pte.astype(np.float32); Pchk = Pchk.astype(np.float32)
+    Pte[..., 0] = np.clip(Pte[..., 0], 0, 100); Pchk[..., 0] = np.clip(Pchk[..., 0], 0, 100)
+    np.savez(os.path.join(models_dir, 'check_pred.npz'), P=Pchk, idx=check_idx, times=d['ttr'][check_idx])
+    with open(os.path.join(models_dir, 'config.json'), 'w', encoding='utf-8') as f:
+        json.dump(conf, f, indent=1, ensure_ascii=False)
+    tot = sum(os.path.getsize(os.path.join(models_dir, x)) for x in os.listdir(models_dir))
+    print(f'models/ = {tot / 1e6:.1f} MB')
+    return Pte, d['tte'][m_te]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--weights', required=True)
+    ap.add_argument('--member', action='append', required=True, help='EXP:semillas')
+    ap.add_argument('--out', required=True)
+    ap.add_argument('--models', default=os.path.join(ROOT, 'models'))
+    a = ap.parse_args()
+    wj = json.load(open(a.weights))
+    W = {e: w for e, w in zip(wj['exps'], wj['W'])}
+    miembros = {m.split(':')[0]: int(m.split(':')[1]) for m in a.member}
+    for f in os.listdir(a.models):                       # limpia pesos de un ensamble anterior
+        if f.endswith('.pt') or f.startswith('stats_'):
+            os.remove(os.path.join(a.models, f))
+    d = load()
+    P, t = exportar_y_predecir(miembros, {e: W[e] for e in miembros}, d, a.models, ART)
+    from .make_submission import to_submission
+    sub = to_submission(P, t)
+    out = os.path.join(ROOT, a.out)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    sub.to_csv(out, index=False)
+    import zipfile
+    with zipfile.ZipFile(out[:-4] + '.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+        z.write(out, os.path.basename(out))
+    print('Guardado', out, 'y .zip')
+
+
+if __name__ == '__main__':
+    main()

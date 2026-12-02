@@ -74,3 +74,4 @@ LOGIN_BLOQUEO_MIN = 15
 GFS_CACHE = DATA_DIR / 'gfs_cache.npz'
 GFS_REFRESH_H = float(_get('RA_GFS_REFRESH_H', '6'))
 FORECAST_HOURS = int(_get('RA_FORECAST_HOURS', '120'))
+PAST_HOURS = int(_get('RA_PAST_HOURS', '168'))     # 7 días de historia para acumular unidades de riesgo

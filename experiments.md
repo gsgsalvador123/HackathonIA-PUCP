@@ -25,5 +25,13 @@
 | E2r1 | E2r0 + dropout 0.1 + wd 0.05 | **0.4493** (2s) · 0.4578 promedio 2s | 0.353 | 9.04 / 1.024 / 1.639 / 1.542 | 40 | – | – | mejor U-Net. T sigue peor que el starter |
 | E2r3 | E2r1 + ruido gaussiano 0.1 en el GFS | 0.4436 (2s) | – | – | 40 | – | – | empeora |
 | U1 | E2r1 + recencia τ=45 | 0.4437 (2s) | – | 8.90 / 1.043 / 1.670 / 1.557 | 38 | – | – | en la U-Net la recencia no ayuda |
+| U1w32 / U1d2 | U1 con w32 / con dropout 0.2 + wd 0.1 | 0.4395 / 0.4454 (2s) | – | U1d2: 8.82 / 1.035 / 1.665 / 1.561 | 40 | – | – | U1d2 tiene el mejor RH individual; útil en el ensamble |
+| E3a | U1 + pérdida MSE física ponderada por 1/D² | 0.4428 (2s) | – | 8.87 / 1.059 / 1.667 / 1.552 | 37 | – | – | no mejora |
+| E3b | U1 + pérdida = la métrica por batch | 0.4421 (2s) | – | 8.91 / 1.060 / 1.671 / 1.551 | 36 | – | – | no mejora sola (ruido alto); aporta diversidad |
+| E5a | S1r45 + lags t−4…t | 0.4432 (3s) | – | 9.62 / 0.977 / 1.658 / 1.577 | 22 | – | – | más pasado no ayuda |
+| **E5b** | S1r45 + t+1 (lags t−2…t+1) | 0.4479 (10s) · **0.4688 promedio 10s** | – | 9.55 / 0.947 / 1.663 / 1.570 | 17–23 | – | – | +0.003 vs. S1r45 con 10s. Usa la hora siguiente del GFS (disponible en test y en el pronóstico del producto) |
+| E5c / E5d / E5e | t+2 / t−4…t+3 / t−6…t+6 | 0.4460 / 0.4409 / 0.4434 (3s) | – | – | – | – | – | más contexto empeora |
+| S1w128 / S1e40 | S1r45 con w128 / con 40 ép | 0.4484 (4s) / 0.4441 (3s) | – | – | – | – | – | S1w128 aporta diversidad |
+| ENS-b | hill climbing por variable en F1: S1r45, E5b, E2r1, U1d2, E3b, S1w128, S1e40 (promedio de semillas) | **0.4800** | – | 8.53 / 0.907 / 1.579 / 1.492 | – | – | – | RH de las U-Net, T de E5b. Pesos ajustados en F1 (algo optimista) |
 | ENS-a | hill climbing por variable en F1: B3, S1r45 (3s), E1b, E2r1, E2r0 | **0.4733** | – | 8.76 / 0.930 / 1.593 / 1.496 | – | – | – | T sale de los modelos tipo starter, RH de la U-Net. Pesos ajustados en F1 (algo optimista) |
-| S1r45 ×10 full | S1r45 reentrenado con el 100 % del train, 10 semillas, 25 ép | (F1 equivalente 10s: 0.4658) | – | – | 25 | – | pendiente | candidato a envío. LB esperado ≈ 0.458 |
+| S1r45 ×10 full | S1r45 reentrenado con el 100 % del train, 10 semillas, 25 ép | (F1 equivalente 10s: 0.4658) | – | – | 25 | – | **0.47943** | Esperaba ≈0.458: reentrenar con el 100 % (incluye fines de junio, lo más parecido al test) suma ~+0.014 sobre la calibración del ancla. Nueva regla: LB(full) ≈ F1(promedio semillas) + 0.014 |

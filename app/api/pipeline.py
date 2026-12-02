@@ -73,7 +73,7 @@ def lluvia_open_meteo(puntos: list[tuple[float, float]], times: np.ndarray,
         params.update(start_date=start_date, end_date=end_date or start_date)
     else:
         url = gfs_forecast.API
-        params.update(past_hours=6, forecast_hours=S.FORECAST_HOURS)
+        params.update(past_hours=S.PAST_HOURS, forecast_hours=S.FORECAST_HOURS)
     r = requests.get(url, params=params, timeout=60)
     r.raise_for_status()
     js = r.json()
@@ -100,7 +100,7 @@ def obtener_gfs(modo: str, desde: str | None = None, hasta: str | None = None):
         X, t = gfs_forecast.get_gfs_forecast(start_date=desde, end_date=hasta)
         return X, t, 'historico', f'GFS histórico {desde} a {hasta}'
     try:
-        X, t = gfs_forecast.get_gfs_forecast(forecast_hours=S.FORECAST_HOURS, past_hours=6,
+        X, t = gfs_forecast.get_gfs_forecast(forecast_hours=S.FORECAST_HOURS, past_hours=S.PAST_HOURS,
                                              cache_path=str(S.GFS_CACHE), cache_max_age_h=S.GFS_REFRESH_H)
         return X, t, 'actual', 'GFS actual (Open-Meteo)'
     except Exception as e:                         # la API falló: última caché disponible
