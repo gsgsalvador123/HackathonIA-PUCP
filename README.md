@@ -86,6 +86,7 @@ Abre http://localhost:3000. Los usuarios de la demo quedan en `app/data_runtime/
 - [Datos, modelo de datos y datos personales](docs/DATOS.md)
 - [Seguridad](docs/SEGURIDAD.md)
 - [Plan de despliegue](docs/DESPLIEGUE.md)
+- [Guion de la demo](docs/GUION_DEMO.md)
 - [Reporte del producto](REPORTE_PRODUCTO.md)
 
 ## Licencias y uso de datos

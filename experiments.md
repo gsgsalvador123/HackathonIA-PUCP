@@ -33,5 +33,8 @@
 | E5c / E5d / E5e | t+2 / t−4…t+3 / t−6…t+6 | 0.4460 / 0.4409 / 0.4434 (3s) | – | – | – | – | – | más contexto empeora |
 | S1w128 / S1e40 | S1r45 con w128 / con 40 ép | 0.4484 (4s) / 0.4441 (3s) | – | – | – | – | – | S1w128 aporta diversidad |
 | ENS-b | hill climbing por variable en F1: S1r45, E5b, E2r1, U1d2, E3b, S1w128, S1e40 (promedio de semillas) | **0.4800** | – | 8.53 / 0.907 / 1.579 / 1.492 | – | – | – | RH de las U-Net, T de E5b. Pesos ajustados en F1 (algo optimista) |
+| V1 / V2 / V3 | E5b con pérdida ponderada (RH,T,U,V) = (0.5,0.5,1.5,1.5) / (0.25,0.25,1.75,1.75) / solo viento (0,0,1,1) | 0.4417 / 0.4313 / especialista (3s) | – | V3: U 1.635, V 1.561 (1 semilla) | 12–24 | – | – | el especialista mejora U ~0.03 m/s por modelo |
+| ENS-c | ENS-final + V2 + V3 | 0.4818 | – | 8.51 / 0.907 / 1.568 / 1.487 | – | – | – | +0.0016 vs. ENS-final: dentro del ruido, no se adopta |
+| **ENS-final** | hill climbing por variable en F1: E5b (10s), S1w128 (4s), E2r1, U1d2, E3b (2s c/u) | **0.4802** | – | 8.51 / 0.907 / 1.579 / 1.492 | – | – | pendiente | ensamble del notebook final (100 % del train; U-Net 2 semillas por tamaño, pesos fp16) |
 | ENS-a | hill climbing por variable en F1: B3, S1r45 (3s), E1b, E2r1, E2r0 | **0.4733** | – | 8.76 / 0.930 / 1.593 / 1.496 | – | – | – | T sale de los modelos tipo starter, RH de la U-Net. Pesos ajustados en F1 (algo optimista) |
 | S1r45 ×10 full | S1r45 reentrenado con el 100 % del train, 10 semillas, 25 ép | (F1 equivalente 10s: 0.4658) | – | – | 25 | – | **0.47943** | Esperaba ≈0.458: reentrenar con el 100 % (incluye fines de junio, lo más parecido al test) suma ~+0.014 sobre la calibración del ancla. Nueva regla: LB(full) ≈ F1(promedio semillas) + 0.014 |

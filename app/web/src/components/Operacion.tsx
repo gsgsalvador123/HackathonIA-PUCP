@@ -8,6 +8,7 @@ export default function Operacion({ alTerminar }: { alTerminar: () => void }) {
   const [rol, setRol] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
+  const [fecha, setFecha] = useState('2026-02-01');
 
   useEffect(() => { api.me().then((m) => setRol(m.rol)).catch(() => null); }, []);
   if (rol !== 'admin' && rol !== 'superadmin') return null;
@@ -23,7 +24,7 @@ export default function Operacion({ alTerminar }: { alTerminar: () => void }) {
     <section className="tarjeta flex flex-wrap items-center gap-3 p-4">
       <div className="mr-auto">
         <p className="text-sm font-medium">Operación</p>
-        <p className="text-xs text-stone-500">Corre el modelo con el GFS de hoy (≈2 min) o vuelve al episodio de demostración.</p>
+        <p className="text-xs text-stone-500">Corre el modelo con el GFS de hoy o de una fecha pasada (≈3 min, en segundo plano) o vuelve al episodio de demostración.</p>
       </div>
       <button className="btn-sec" disabled={!!ocupado}
         onClick={() => hacer('actual', async () => {
@@ -39,6 +40,24 @@ export default function Operacion({ alTerminar }: { alTerminar: () => void }) {
         })}>
         {ocupado === 'actual' ? 'Corriendo el modelo…' : 'Pronóstico de hoy'}
       </button>
+      <div className="flex items-center gap-2">
+        <input type="date" value={fecha} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setFecha(e.target.value)}
+          className="rounded-xl border-0 px-3 py-2 text-sm ring-1 ring-stone-200 focus:ring-2 focus:ring-chacra-500" aria-label="Fecha pasada" />
+        <button className="btn-sec" disabled={!!ocupado || !fecha}
+          onClick={() => hacer('historico', async () => {
+            const fin = new Date(fecha + 'T00:00:00'); fin.setDate(fin.getDate() + 6);
+            const antes = (await api.corridas())[0]?.id ?? 0;
+            const r = await api.nuevaCorrida('historico', fecha, fin.toISOString().slice(0, 10));
+            for (let k = 0; k < 40 && r.en_proceso; k++) {
+              await new Promise((ok) => setTimeout(ok, 10000));
+              const c = (await api.corridas())[0];
+              if (c && c.id > antes) return c.nota;
+            }
+            return r.nota;
+          })}>
+          {ocupado === 'historico' ? 'Corriendo…' : 'Fecha pasada (7 días)'}
+        </button>
+      </div>
       <button className="btn-sec" disabled={!!ocupado}
         onClick={() => hacer('demo', async () => (await api.nuevaCorrida('demo')).nota)}>
         {ocupado === 'demo' ? 'Cargando…' : 'Episodio de demo'}
