@@ -14,6 +14,7 @@ import random
 import time
 
 import numpy as np
+import pandas as pd
 import torch
 
 from .config import get_config
@@ -23,6 +24,7 @@ from .features import (climatology, fit_lapse, interp_to_wrf, make_grid, physica
 from .losses import make_loss
 from .metric import eval_mask, hour, official_score, relative_score
 from .models.starter import StarterNet
+from .models.unet import UNet
 
 ART = os.path.join(ROOT, 'artifacts')
 
@@ -31,6 +33,12 @@ def seed_all(s):
     random.seed(s); np.random.seed(s); torch.manual_seed(s); torch.cuda.manual_seed_all(s)
     torch.backends.cudnn.benchmark = False
     torch.backends.cudnn.deterministic = True
+
+
+def days_to_end(t, trn):
+    """Días desde cada hora hasta la última hora del train del fold (≥0 en el train)."""
+    ts = pd.to_datetime(t, format='%Y%m%d%H')
+    return ((ts[trn].max() - ts) / pd.Timedelta(days=1)).values.astype(np.float64)
 
 
 # ---------------------------------------------------------------------------
@@ -44,13 +52,18 @@ def prepare(cfg, fold, d=None):
     dz = static_features(st)['dz']
 
     mu_x, sd_x = x_stats(Xtr[trn])
-    clim = climatology(Ytr[trn], ttr[trn])
+    clim = climatology(Ytr[trn], ttr[trn])               # para el score relativo (siempre el mismo)
+    clim_ref = clim
+    if cfg.clim_days > 0:
+        days = days_to_end(ttr, trn)
+        rec = trn & (days < cfg.clim_days)
+        clim_ref = climatology(Ytr[rec], ttr[rec])
     It_tr, It_te = interp_to_wrf(Xtr, grid), interp_to_wrf(Xte, grid)
     lapse = fit_lapse(It_tr[trn], Ytr[trn], dz)
     Btr, Bte = physical_base(It_tr, dz, lapse), physical_base(It_te, dz, lapse)
 
     if cfg.target == 'clim':
-        Rtr, Rte = clim[hour(ttr)], clim[hour(tte)]
+        Rtr, Rte = clim_ref[hour(ttr)], clim_ref[hour(tte)]
     elif cfg.target == 'base':
         Rtr, Rte = Btr, Bte
     else:
@@ -61,7 +74,7 @@ def prepare(cfg, fold, d=None):
     def aux_of(t, B):
         parts = []
         for a in cfg.aux:
-            src = {'clim': clim[hour(t)], 'base': B}[a]
+            src = {'clim': clim_ref[hour(t)], 'base': B}[a]
             parts.append(((src - mu_v) / sd_v).transpose(0, 3, 1, 2))
         return np.concatenate(parts, 1).astype(np.float32) if parts else None
 
@@ -70,7 +83,8 @@ def prepare(cfg, fold, d=None):
     return dict(
         trn=trn, val=val, ttr=ttr, tte=tte, Ytr=Ytr, grid=grid,
         static=stack_static(st, cfg.static_feats), Wtr=Wtr, Wte=Wte, Rtr=Rtr, Rte=Rte,
-        Atr=aux_of(ttr, Btr), Ate=aux_of(tte, Bte), sd_y=sd_y, clim=clim,
+        Atr=aux_of(ttr, Btr), Ate=aux_of(tte, Bte), sd_y=sd_y, clim=clim, clim_ref=clim_ref,
+        days=days_to_end(ttr, trn),
         stats=dict(mu_x=mu_x, sd_x=sd_x, sd_y=sd_y, lapse=lapse, mu_v=mu_v, sd_v=sd_v),
     )
 
@@ -80,6 +94,9 @@ def build_model(cfg, p):
     if cfg.model == 'starter':
         return StarterNet(p['grid'], p['static'], n_lags=len(cfg.lags), n_aux=n_aux,
                           gfs_interp=cfg.gfs_interp, w=cfg.width, n_static_learn=cfg.n_static_learn)
+    if cfg.model == 'unet':
+        return UNet(p['grid'], p['static'], n_lags=len(cfg.lags), n_aux=n_aux, w=cfg.width,
+                    n_static_learn=cfg.n_static_learn, dropout=cfg.dropout)
     raise ValueError(cfg.model)
 
 
@@ -142,7 +159,12 @@ def run(cfg, fold, seed, d=None, save=True, verbose=True):
 
     hist, best, best_state, best_ep, bad = [], -9e9, None, -1, 0
     for ep in range(cfg.epochs):
-        model.train(); t0 = time.time(); perm = np.random.permutation(itr); tot = 0.0
+        model.train(); t0 = time.time(); tot = 0.0
+        if cfg.recency_tau > 0:
+            w = np.exp(-p['days'][itr] / cfg.recency_tau)
+            perm = np.random.choice(itr, len(itr), replace=True, p=w / w.sum())
+        else:
+            perm = np.random.permutation(itr)
         for s in range(0, len(perm), cfg.bs):
             x, h, a, r, y = tr.batch(perm[s:s + cfg.bs])
             if cfg.noise > 0:
@@ -230,7 +252,15 @@ def overfit_one_batch(cfg, fold, steps=600, d=None):
     return loss.item()
 
 
+def keep_awake():
+    """En Windows, pide al sistema no suspenderse por inactividad mientras corre el proceso."""
+    if os.name == 'nt':
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)   # CONTINUOUS | SYSTEM_REQUIRED
+
+
 def main():
+    keep_awake()
     ap = argparse.ArgumentParser()
     ap.add_argument('--exp', default='B2')
     ap.add_argument('--fold', default='F1')

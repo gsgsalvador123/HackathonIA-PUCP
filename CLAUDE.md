@@ -259,23 +259,175 @@ Deja ambas (`base` y `clim`) como canales de entrada en los dos casos. Decide co
 - `app/test_consistencia.py`: compara `app/modelo.py` contra `models/check_pred.npz`. Debe dar una diferencia máxima < 1e-3. Garantiza que el producto usa exactamente el modelo de Kaggle.
 - Corre `python app/ejemplo_producto.py` de punta a punta: GFS actual con caché → modelo → mapa.
 
-### Fase 5 · Producto (cuando el usuario elija usuario y decisión)
-- Tiene que haber un usuario concreto y una decisión real (20 puntos).
-- El valor tiene que depender de la salida del modelo: si funciona igual sin él, no cumple.
-- Tiene que correr de punta a punta con el GFS actual.
-- Caché del GFS: cada descarga gasta ~221 llamadas de Open-Meteo (límite gratis 5 000/h). Refresca cada 1–6 h y deja un respaldo en caché por si la API falla en la demo.
-- Las horas se muestran en hora de Lima.
-- Alrededor del modelo todo es libre (LLMs, quechua, alertas, otras fuentes). Pregunta al usuario por la idea antes de construir.
+### Fase 5 · Producto: "RanchaAlerta" (nombre tentativo)
+
+**Resumen.** Plataforma de alerta temprana y asesoría agronómica para la papa del Callejón de Huaylas (Carhuaz, Yungay, Huaraz).
+- **El agricultor** la usa solo por **WhatsApp**: no instala nada, y la recibe en castellano o en quechua de Áncash.
+- **Las instituciones que pagan** la usan desde un **panel web**: asociaciones de productores, ONG, programas agrícolas de empresas, municipios y agencias agrarias.
+- **El núcleo es el modelo de downscaling.** Toda recomendación sale de los mapas horarios de 3 km (RH, T, U, V) del modelo de Kaggle.
+
+#### Reglas del producto (no negociables)
+- Usa el **mismo modelo y los mismos pesos** de la submission final. Si el producto funciona igual sin el modelo, no cumple.
+- Corre de punta a punta con el **GFS actual** (`app/gfs_forecast.py`, con caché).
+- La **lluvia** viene de Open-Meteo como complemento permitido. **El modelo no la predice**; nunca la presentes como salida del modelo.
+- **Lenguaje:**
+  - Se presenta como "índice de riesgo agronómico", **nunca** como "aviso meteorológico" (esos son del Senamhi). Enlaza los avisos oficiales.
+  - Recomienda **solo el momento** de aplicar, nunca productos ni dosis: "siga la etiqueta y a su técnico".
+  - El diagnóstico por foto es orientativo: "confírmelo con su técnico".
+- **Datos personales:** consentimiento explícito al registrarse (Ley 29733 y reglamento DS 016-2024-JUS), aviso de privacidad y opción de darse de baja (`BAJA`).
+- **Licencias a documentar en el README y en `REPORTE_PRODUCTO.md`:**
+  - Data WRF de Kaggle: solo académica y no comercial.
+  - Open-Meteo gratis: solo no comercial.
+  - `facebook/mms-tts-qwh`: CC-BY-NC 4.0.
+  - Datasets de imágenes: verificar la licencia de cada uno.
+  - Para uso comercial real hacen falta: licencia o convenio con IA-PUCP, plan de pago de Open-Meteo o GFS directo de NOAA, y audios grabados por hablantes.
+- **Secretos:** solo en `.env` (con `.env.example` en el repo), nunca en el código.
+
+#### Usuarios y roles
+
+| Rol | Canal | Qué hace |
+|---|---|---|
+| Agricultor | WhatsApp | Se registra, recibe alertas, responde (fumigué / vi rancha / foto / audio / pronóstico) |
+| Técnico de campo | Panel web (adaptado a celular) | Ve las chacras priorizadas, valida fotos y reportes, registra visitas |
+| Administrador institucional (quien paga) | Panel web | Ve a sus productores, mapas, indicadores y reportes; exporta |
+| Superadmin | Panel web | Gestiona instituciones, plantillas y umbrales |
+
+#### Arquitectura (`docker compose up -d` levanta todo)
+- `db`: **PostgreSQL 16 + PostGIS 3**.
+- `redis`: cola y caché.
+- `api`: **FastAPI** (Python 3.11), SQLAlchemy 2 + Alembic, Pydantic v2. Autenticación JWT para el panel. Webhook de WhatsApp. Carga el modelo (PyTorch CPU) y el clasificador de fotos.
+- `worker`: **Celery** worker + Celery beat (tareas programadas); misma imagen que `api`.
+- `web`: **Next.js 14** (App Router) + TypeScript + Tailwind + **MapLibre GL JS** (capas raster del riesgo y puntos de parcelas, tiles de OpenStreetMap).
+- `caddy`: proxy inverso con HTTPS automático.
+- Fotos en un volumen (`/data/photos`) detrás de una interfaz de almacenamiento, para poder pasarlas a S3/MinIO después. Corridas del modelo en `/data/runs/<run_id>.npz`.
+- Mensajería con un adaptador `MessagingProvider`:
+  - **Twilio WhatsApp** (sandbox para la demo; WhatsApp Cloud API para producción).
+  - **Telegram** como respaldo.
+- Archivos de soporte: `Makefile` (`make up`, `make seed`, `make test`, `make demo`), `.env.example`, `scripts/seed.py`.
+
+#### Modelo de datos (PostGIS)
+- `caserio`: id, nombre, distrito, provincia, ubigeo, geom (Point), altitud.
+  - Semilla: el **Directorio Nacional de Centros Poblados del INEI (Censos 2017)**, filtrado al dominio del modelo.
+  - Si no se consigue en formato tabular a tiempo, semilla manual de ~30 caseríos de Carhuaz, Yungay y Huaraz con coordenadas verificadas.
+- `pixel`: i, j, geom (Polygon de la celda de 3 km), dem. Son las 70×35 celdas, fila 0 = sur.
+- `institucion`, `usuario_panel` (con rol).
+- `agricultor`: teléfono, nombre, idioma (`es`/`qu`), fecha de consentimiento, institucion_id, activo.
+- `parcela`: agricultor_id, geom (Point; Polygon opcional dibujado por el técnico), caserio_id, pixel_id, variedad, clase de resistencia (S/MS/MR), fecha de siembra.
+- `corrida`: hora de la corrida GFS, creado, estado, ruta del npz con:
+  - `Y_modelo` (H, 70, 35, 4).
+  - `Y_base` = GFS interpolado sin modelo, para el comparador.
+  - `lluvia`.
+- `pronostico_parcela_hora`: corrida_id, parcela_id, valid_time, rh, t, u, v, lluvia.
+- `riesgo_parcela_dia`: parcela_id, fecha, blight_units, acumulado, nivel, `porque` (json), `ventana` (json), `helada` (json), y la misma lógica calculada con `Y_base` para el comparador.
+- `aplicacion`: parcela_id, fecha, fuente (whatsapp / técnico).
+- `reporte_campo`: agricultor_id, parcela_id, geom, tipo (`rancha` / `helada` / `otro`), foto, clase de diagnóstico, probabilidad, estado (`pendiente` / `confirmado` / `descartado`), validado_por.
+- `alerta_vecinal`, `mensaje` (registro de entrada y salida, plantilla, costo estimado), `plantilla` (por idioma).
+
+#### Tareas programadas (worker; horas de Lima)
+1. **`fetch_gfs`**, cada 6 h: `get_gfs_forecast(forecast_hours=120, cache_path=...)` más la lluvia horaria de Open-Meteo en los puntos de las parcelas. Si falla, usa la última caché y lo marca en el panel.
+2. **`downscale`**: `make_windows` → `app/modelo.py:predecir(Xw, times, static)` → guarda `Y_modelo` y `Y_base` en npz. Materializa `pronostico_parcela_hora`.
+3. **`compute_risk`**, por parcela:
+   - **Rancha:** método de *blight units* (Fry et al. 1983; tabla en `ipm.ucanr.edu/DISEASE/DATABASE/potatolateblight.html`).
+     - Por cada periodo de mediodía a mediodía, cuenta las horas **consecutivas** con RH ≥ 90 % y su T media, y busca las unidades en la tabla según la clase S/MS/MR.
+     - Acumula desde la última `aplicacion`.
+     - "APLICAR" si pasaron más de 5 días desde la última aplicación y el acumulado supera 30 (S), 35 (MS) o 40 (MR). "VIGILAR" si está cerca. "NO HACE FALTA" en otro caso.
+   - **Ventana de aplicación** (próximas 72 h, de día):
+     - Viento √(U²+V²) entre ~1.7 y 2.8 m/s (6–10 km/h).
+     - T < 30 °C y RH > 50 %.
+     - Sin lluvia en las 4–6 h siguientes.
+     - Devuelve los mejores bloques.
+   - **Helada:** T mínima ≤ 0 °C → alerta; ≤ 2 °C → vigilancia, con la hora.
+   - **Porqué en lenguaje simple:** p. ej. "14 h seguidas de humedad muy alta entre 8 y 12 °C el miércoles".
+   - Tablas y umbrales en `app/config_rancha.py`, con las fuentes citadas.
+4. **`send_alerts`** (06:00): envía solo si cambia el nivel, más un resumen semanal (evita la fatiga y el costo). Usa la plantilla del idioma del agricultor y adjunta el audio si lo pidió.
+5. **`neighbor_alert`**, cuando un reporte de rancha queda confirmado (foto con probabilidad ≥ umbral o validación de un técnico):
+   - Toma el viento medio de las próximas 24–48 h **del modelo** en el píxel del reporte.
+   - Marca las parcelas dentro de un radio R (config, p. ej. 5 km) y en un sector de ±45° a sotavento.
+   - Les sube el nivel a "VIGILAR" y les avisa.
+   - Se documenta como **heurística**, no como un modelo epidemiológico validado.
+
+#### Funcionalidades por prioridad
+
+**P0 (la demo depende de esto):**
+- **Registro por WhatsApp:**
+  - Idioma: Castellano / Runasimi.
+  - Consentimiento.
+  - Ubicación con el pin de WhatsApp (se asigna el píxel y el caserío más cercano) o caserío de una lista.
+  - Variedad: Yungay / Canchán / Única / nativa / otra → clase S/MS/MR.
+- **Alerta diaria y comandos:** `1` fumigué · `2` vi rancha · `3` audio · `4` pronóstico de 3 días de mi chacra · `AYUDA` · `BAJA`.
+- **Riesgo de rancha + ventana + porqué** (punto 3).
+- **Panel web:**
+  - Mapa del riesgo a 3 km (capa raster) con las parcelas y un selector de día y hora.
+  - Ficha de parcela con curvas horarias de RH, T y viento.
+  - **Comparador lado a lado** "GFS 27 km sin modelo" vs. "nuestro modelo 3 km", con dos parcelas a distinta altitud que reciben recomendaciones distintas.
+  - Selector de fecha pasada (`get_gfs_forecast(start_date=...)`) para mostrar un episodio lluvioso si no hay riesgo el día de la demo.
+- **Quechua de Áncash:**
+  - Plantillas de texto en `plantilla` (idioma `qu`), **validadas por un hablante nativo** (el usuario las conseguirá). No uses traducción automática.
+  - Audios generados con `facebook/mms-tts-qwh` (Transformers ≥ 4.33) para la demo, cacheados por plantilla y variable. Aclara su licencia no comercial.
+- `docker compose`, seed de demo (1 institución, 1 técnico, 10 agricultores ficticios en caseríos reales), README con 3 comandos.
+
+**P1:**
+- **Diagnóstico por foto** (el agricultor manda una foto de la hoja):
+  - Clasificador **EfficientNet-B0 o MobileNetV3** (`timm`, preentrenado en ImageNet) ajustado con datasets públicos de **campo**:
+    - Mendeley "Field-acquired RGB image dataset of potato leaves with late blight and healthy leaves from Cajamarca, Peru" (DOI 10.17632/kh8xjh2zyh.1).
+    - Mendeley "Potato Leaf Disease Dataset in Uncontrolled Environment" (DOI 10.17632/ptz377bwb8.1).
+    - Evita depender de PlantVillage (fotos de laboratorio).
+  - Clases: `rancha`, `sana`, `otra_afeccion`, `no_es_hoja_de_papa` (agrega imágenes negativas).
+  - Evalúa con un split por fuente o lugar. Registra la matriz de confusión en `REPORTE_PRODUCTO.md`. Grad-CAM para marcar la zona sospechosa.
+  - **Fusión con el modelo:** la respuesta combina la foto y el riesgo climático de esa chacra. Ej.: "Probable rancha (81 %). El clima en tu chacra favorece la rancha esta semana (riesgo ALTO)". Pide confirmación de un técnico.
+  - Las fotos validadas por técnicos se guardan como nuevas etiquetas para reentrenar después.
+- **Alerta vecinal por viento** (punto 5) y capa de reportes confirmados en el mapa.
+- **Módulo de heladas** (temporada seca, misma infraestructura).
+- **Panel institucional:**
+  - KPIs: productores activos, % en riesgo alto, alertas enviadas, fumigaciones reportadas, **fumigaciones evitadas estimadas** vs. un calendario semanal.
+  - Tabla filtrable y exportación a CSV.
+- **Panel del técnico:** cola de fotos para validar y lista priorizada de chacras a visitar mañana (riesgo × reportes × distancia).
+- **Bitácora de aplicaciones** por parcela (fecha, fuente) exportable, útil como registro de buenas prácticas agrícolas.
+
+**P2 (solo si sobra tiempo):**
+- Asistente conversacional en castellano (LLM por API, con clave en `.env`) que responde **solo con datos del sistema** de esa parcela. Nunca recomienda productos ni dosis.
+- Reporte PDF semanal por distrito.
+- Roadmap documentado (sin implementar): integración con el **Padrón de Productores Agrarios (PPA) del MIDAGRI**, que tiene parcelas georreferenciadas pero no API pública y requiere convenio.
+
+#### Pruebas y demo
+- **Tests:**
+  - Tabla de blight units (casos frontera).
+  - Ventana de aplicación.
+  - Asignación de píxel desde lat/lon (orientación fila 0 = sur).
+  - Webhook (mensajes simulados).
+  - Comparador.
+  - `app/test_consistencia.py` (Fase 4).
+- **`make demo`:** carga la semilla y una fecha pasada lluviosa, corre todo el pipeline y deja el panel listo, aunque Open-Meteo no responda.
+- **Guion de la demo (para el video):**
+  1. El agricultor se registra por WhatsApp en quechua.
+  2. Recibe la alerta con la ventana.
+  3. Manda una foto → diagnóstico + riesgo.
+  4. Se dispara la alerta al vecino a sotavento.
+  5. Panel institucional.
+  6. Comparador 27 km vs. 3 km.
+
+#### Orden de construcción
+1. Base de datos, seed y pipeline (con el `predecir()` de relleno).
+2. Motor de riesgo.
+3. Panel con el comparador.
+4. Bot.
+5. Quechua y audios.
+6. Docker y deploy.
+7. P1 en el orden listado.
+8. Cambiar a `app/modelo.py` en cuanto la Fase 4 esté lista.
+
+Pregunta al usuario antes de añadir funciones fuera de esta lista.
+
 
 ## 8. Cronograma (hora de Lima)
 
 | Día | Meta | Envíos sugeridos |
 |---|---|---|
-| mié 2 dic | Fases 0–1 (harness, folds, métrica, B0–B3, sanity check) · E1 | 1–2 (ancla + E1) |
+| mié 2 dic | Fases 0–1 (harness, folds, métrica, B0–B3, sanity check) · E1 · **en paralelo: Fase 5 P0 con el `predecir()` de relleno** | 1–2 (ancla + E1) |
 | jue 3 dic | E2 (U-Net) · E3 (pérdida) · E4 (objetivo) | 2–3 |
 | vie 4 dic | E5 · E6 · confirmar con F1–F3 → **≥ 0.50 en LB** | 2–3 |
 | sáb 5 dic | E7–E8 (diversidad y ensamble) · E10 · Fase 3 (notebook y pesos) · Fase 4 (integración) | 2 |
-| dom 6 – lun 7 dic | Producto, README, REPORTE_PRODUCTO.md, prueba de clonado limpio. El video lo graba el equipo. (E9 solo si sobra tiempo) | 0–2 |
+| dom 6 – lun 7 dic | Cerrar el producto (P0 completo y P1 posible), README, REPORTE_PRODUCTO.md, prueba de clonado limpio y despliegue. El video lo graba el equipo. (E9 solo si sobra tiempo) | 0–2 |
 | mar 8 dic | Elegir las 2 finales y llenar el formulario **temprano** | — |
 
 Si al cierre del viernes 4 el LB sigue por debajo de 0.48, prioriza un ensamble de semillas de la mejor U-Net y reentrenar con el 100 %, antes de probar ideas nuevas.

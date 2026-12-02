@@ -17,6 +17,8 @@ class Config:
     aux: tuple = ()                   # inputs dinámicos finos: 'clim', 'base'
     # objetivo y pérdida
     target: str = 'clim'              # residuo respecto de 'clim' (anomalía) o 'base' (física)
+    clim_days: int = 0                # >0: climatología (ref y aux) solo con los últimos N días del train
+    recency_tau: float = 0.0          # >0: muestreo de train con peso exp((t − t_max)/tau días)
     loss: str = 'mse_norm'            # 'mse_norm' | 'mse_phys' | 'metric' | 'huber'
     # entrenamiento
     epochs: int = 25
@@ -63,15 +65,50 @@ def _parse(s, cur):
     return s
 
 
-ALL_STATIC = ('dem', 'dz', 'slope', 'asp_sin', 'asp_cos', 'tpi3', 'tpi5', 'tpi9', 'tpi15', 'lat', 'lon')
+ALL_STATIC = ('dem', 'dz', 'slope', 'asp_sin', 'asp_cos', 'tpi3', 'tpi5', 'tpi15', 'lat', 'lon')   # dz == tpi9
 
 EXPS = {
     # B2: starter reproducido (ancla para calibrar con ~0.40 del LB)
     'B2': dict(),
+    # E1: inputs/features con la red del starter (acumulativo)
+    'E1a': dict(static_feats=ALL_STATIC),                                      # relieve completo
+    'E1b': dict(static_feats=ALL_STATIC, aux=('clim', 'base')),                # + clim[h] y base física
+    'E1c': dict(static_feats=ALL_STATIC, aux=('clim', 'base'), gfs_interp=True),  # + GFS interpolado (12 canales)
+    # E2: U-Net residual de doble rama con los inputs de E1 (la U-Net siempre usa GFS interpolado)
+    'E2': dict(model='unet', width=48, n_static_learn=16, static_feats=ALL_STATIC, aux=('clim', 'base'),
+               epochs=60, lr=1e-3, sched='cosine', warmup=0.05, ema=0.999, amp=True),
 }
+# Regularización de la U-Net (E2 sobreajusta: loss train 0.07, val cae después de la ép 39)
+_E2 = EXPS['E2']
+EXPS.update({
+    'E2r0': dict(_E2, epochs=40),                                        # solo menos épocas
+    'E2r1': dict(_E2, epochs=40, dropout=0.1, wd=0.05),                  # dropout + weight decay
+    'E2r2': dict(_E2, epochs=40, dropout=0.1, wd=0.05, width=32),        # + más angosta
+    'E2r3': dict(_E2, epochs=40, dropout=0.1, wd=0.05, noise=0.1),       # + ruido en el GFS
+})
 
 
 def get_config(exp, **overrides):
     if exp not in EXPS:
         raise KeyError(f'Experimento {exp} no registrado. Disponibles: {list(EXPS)}')
     return Config(exp=exp).update(**EXPS[exp]).update(**overrides)
+
+# Estacionalidad (validación adversarial: AUC 0.99 train vs test; junio es lo más parecido)
+_E1b = EXPS['E1b']
+EXPS.update({
+    'S1c30': dict(_E1b, clim_days=30),          # climatología de los últimos 30 días
+    'S1c45': dict(_E1b, clim_days=45),
+    'S1r20': dict(_E1b, recency_tau=20),        # muestreo con más peso a lo reciente
+    'S1r45': dict(_E1b, recency_tau=45),
+})
+
+# U-Net con lo aceptado: E2r1 (dropout 0.1, wd 0.05, 40 ép) + recencia τ=45
+_U1 = dict(EXPS['E2r1'], recency_tau=45)
+EXPS.update({
+    'U1': _U1,
+    'U1w32': dict(_U1, width=32),
+    'U1d2': dict(_U1, dropout=0.2, wd=0.1),
+    'E3a': dict(_U1, loss='mse_phys'),          # MSE física ponderada por 1/D²
+    'E3b': dict(_U1, loss='metric'),            # la métrica misma por batch
+    'E4b': dict(_U1, target='base'),            # residuo vs. base física (en vez de clim)
+})

@@ -13,4 +13,17 @@
 | B0 | climatología horaria (train del fold) | 0.1524 | 0.000 | 16.92 / 2.033 / 2.218 / 1.901 | – | – | (0.000 sample) | piso. La escala local está ~+0.15 sobre el LB |
 | B1 | base física: GFS bilineal + T − γ·dz (γ=3.39 K/km) + RH por Clausius-Clapeyron | −0.0941 | −0.255 | 15.49 / 3.314 / 2.481 / 2.577 | – | – | – | peor que la climatología. Sin CC: −0.0900 (RH 15.07). Solo interpolado: −0.1325 |
 | B3 | ridge por píxel (MOS): GFS interp. 3 h + clim[h] + armónicos de la hora | 0.3838 | 0.272 | 10.95 / 1.084 / 1.836 / 1.717 | – | – | – | piso estadístico fuerte; candidato a diversidad del ensamble |
-| B2 | starter reproducido (StarterNet w64, 25 ép, OneCycle 2e-3, anomalía vs. clim) | 0.4363 (s0) · media 3s 0.4353 | 0.334 | 9.96 / 0.966 / 1.697 / 1.588 | 22 | 0.4734 (F2 0.4544 · F3 0.5306, medias 3s) | pendiente | **ancla**. 1.1 s/época en RTX 4050 |
+| B2 | starter reproducido (StarterNet w64, 25 ép, OneCycle 2e-3, anomalía vs. clim) | 0.4363 (s0) · media 3s 0.4353 | 0.334 | 9.96 / 0.966 / 1.697 / 1.588 | 22 | 0.4734 (F2 0.4544 · F3 0.5306, medias 3s) | **0.42838** | **ancla**. Calibración: LB ≈ F1 − 0.008. 1.1 s/época en RTX 4050 |
+| E1a | B2 + relieve completo (dz, pendiente, orientación, TPI 3/5/15, lat, lon) | 0.4388 (media 3s) | 0.338 | 9.78 / 0.974 / 1.685 / 1.582 | 22–25 | – | – | +0.0035 |
+| E1b | E1a + clim[h] y base física como inputs finos | **0.4427** (media 3s) | 0.342 | 9.79 / 0.960 / 1.677 / 1.570 | 22–25 | – | – | +0.0074. Mejor de E1 |
+| E1c | E1b + GFS de la ventana interpolado (12 canales) | 0.4419 (media 3s) | 0.341 | 9.82 / 0.959 / 1.676 / 1.576 | 22–25 | – | – | neutro respecto de E1b. La red del starter no aprovecha más inputs |
+| S1c30 / S1c45 | E1b + climatología solo de los últimos 30/45 días | 0.4399 / 0.4364 (3s) | – | – | – | – | – | empeora |
+| S1r20 | E1b + muestreo por recencia τ=20 días | 0.4366 (3s) | – | – | – | – | – | empeora (muy pocos datos efectivos) |
+| **S1r45** | E1b + muestreo por recencia τ=45 días | **0.4461** (media 10s) | 0.346 | 9.60 / 0.957 / 1.662 / 1.572 | 17–23 | **0.4806** (F2 0.4569 · F3 0.5387; E1b: 0.4784) | – | aceptado. **Promedio de semillas**: 1→0.447, 3→0.461, 5→0.464, 7→0.466, 10→0.466 |
+| E2 | U-Net residual doble rama (w48, 5.7M), inputs E1c, 60 ép cosine, EMA, AMP | 0.4490 (s0) | 0.353 | 9.05 / 1.021 / 1.649 / 1.538 | 39 | – | – | +0.014 vs. B2: pasa la puerta. Sobreajusta (loss train 0.07; val cae después de la ép 39). T empeora vs. starter. 6.5 s/ép |
+| E2r0 | E2 con 40 ép | 0.4456 (2s) | – | 9.16 / 1.014 / 1.660 / 1.555 | 38–40 | – | – | ruido por semilla de la U-Net ±0.004 |
+| E2r1 | E2r0 + dropout 0.1 + wd 0.05 | **0.4493** (2s) · 0.4578 promedio 2s | 0.353 | 9.04 / 1.024 / 1.639 / 1.542 | 40 | – | – | mejor U-Net. T sigue peor que el starter |
+| E2r3 | E2r1 + ruido gaussiano 0.1 en el GFS | 0.4436 (2s) | – | – | 40 | – | – | empeora |
+| U1 | E2r1 + recencia τ=45 | 0.4437 (2s) | – | 8.90 / 1.043 / 1.670 / 1.557 | 38 | – | – | en la U-Net la recencia no ayuda |
+| ENS-a | hill climbing por variable en F1: B3, S1r45 (3s), E1b, E2r1, E2r0 | **0.4733** | – | 8.76 / 0.930 / 1.593 / 1.496 | – | – | – | T sale de los modelos tipo starter, RH de la U-Net. Pesos ajustados en F1 (algo optimista) |
+| S1r45 ×10 full | S1r45 reentrenado con el 100 % del train, 10 semillas, 25 ép | (F1 equivalente 10s: 0.4658) | – | – | 25 | – | pendiente | candidato a envío. LB esperado ≈ 0.458 |
