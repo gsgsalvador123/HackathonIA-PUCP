@@ -37,6 +37,8 @@
     "target": "clim",
     "clim_days": 0,
     "recency_tau": 45,
+    "pseudo": "",
+    "pseudo_w": 0.5,
     "loss": "mse_norm",
     "loss_w": [
      1.0,
@@ -70,9 +72,9 @@
    "stats": "stats_E5b.npz",
    "var_weights": [
     0.0,
-    1.0,
+    0.666667,
     0.0,
-    0.25
+    0.0
    ]
   },
   {
@@ -109,6 +111,8 @@
     "target": "clim",
     "clim_days": 0,
     "recency_tau": 45,
+    "pseudo": "",
+    "pseudo_w": 0.5,
     "loss": "mse_norm",
     "loss_w": [
      1.0,
@@ -143,8 +147,8 @@
    "var_weights": [
     0.25,
     0.0,
-    0.666667,
-    0.25
+    0.333333,
+    0.2
    ]
   },
   {
@@ -181,6 +185,8 @@
     "target": "clim",
     "clim_days": 0,
     "recency_tau": 0.0,
+    "pseudo": "",
+    "pseudo_w": 0.5,
     "loss": "mse_norm",
     "loss_w": [
      1.0,
@@ -208,7 +214,7 @@
     0.0,
     0.0,
     0.333333,
-    0.25
+    0.2
    ]
   },
   {
@@ -245,6 +251,8 @@
     "target": "clim",
     "clim_days": 0,
     "recency_tau": 45,
+    "pseudo": "",
+    "pseudo_w": 0.5,
     "loss": "mse_norm",
     "loss_w": [
      1.0,
@@ -309,6 +317,8 @@
     "target": "clim",
     "clim_days": 0,
     "recency_tau": 45,
+    "pseudo": "",
+    "pseudo_w": 0.5,
     "loss": "metric",
     "loss_w": [
      1.0,
@@ -336,7 +346,82 @@
     0.25,
     0.0,
     0.0,
-    0.25
+    0.2
+   ]
+  },
+  {
+   "name": "TB",
+   "fold": "full",
+   "cfg": {
+    "exp": "TB",
+    "model": "starter",
+    "width": 64,
+    "n_static_learn": 8,
+    "dropout": 0.0,
+    "lags": [
+     2,
+     1,
+     0,
+     -1
+    ],
+    "static_feats": [
+     "dem",
+     "dz",
+     "slope",
+     "asp_sin",
+     "asp_cos",
+     "tpi3",
+     "tpi5",
+     "tpi15",
+     "lat",
+     "lon"
+    ],
+    "gfs_interp": false,
+    "aux": [
+     "clim",
+     "base"
+    ],
+    "target": "base",
+    "clim_days": 0,
+    "recency_tau": 45,
+    "pseudo": "",
+    "pseudo_w": 0.5,
+    "loss": "mse_norm",
+    "loss_w": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "epochs": 25,
+    "bs": 32,
+    "lr": 0.002,
+    "wd": 0.0001,
+    "sched": "onecycle",
+    "warmup": 0.05,
+    "ema": 0.0,
+    "amp": false,
+    "patience": 0,
+    "noise": 0.0
+   },
+   "weights": [
+    "TB_s0.pt",
+    "TB_s1.pt",
+    "TB_s2.pt",
+    "TB_s3.pt",
+    "TB_s4.pt",
+    "TB_s5.pt",
+    "TB_s6.pt",
+    "TB_s7.pt",
+    "TB_s8.pt",
+    "TB_s9.pt"
+   ],
+   "stats": "stats_TB.npz",
+   "var_weights": [
+    0.0,
+    0.333333,
+    0.333333,
+    0.4
    ]
   }
  ]

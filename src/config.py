@@ -147,3 +147,16 @@ EXPS.update({
     'P1': dict(EXPS['E5b'], pseudo='F1_ens', pseudo_w=0.5),
     'P2': dict(EXPS['E5b'], pseudo='F1_ens', pseudo_w=1.0),
 })
+
+# Ajustes finales (2 dic, tarde)
+EXPS.update({
+    'R30': dict(EXPS['E5b'], recency_tau=30),
+    'R90': dict(EXPS['E5b'], recency_tau=90),
+    'TB': dict(EXPS['E5b'], target='base'),
+    'E2r60': dict(EXPS['E2r1'], epochs=60),
+})
+EXPS.update({
+    'UB': dict(EXPS['E2r1'], target='base'),          # U-Net con residuo sobre la base física
+    'UBd': dict(EXPS['U1d2'], target='base'),
+    'SB': dict(EXPS['S1w128'], target='base'),        # starter ancho con base física
+})

@@ -18,8 +18,11 @@ from .metric import D, VARS, eval_mask
 from .train import ART
 
 
-def load_avg(kind, exp, fold):
-    files = sorted(glob.glob(os.path.join(ART, kind, f'{exp}_{fold}_s*.npz')))
+def load_avg(kind, exp, fold, n=None):
+    files = sorted(glob.glob(os.path.join(ART, kind, f'{exp}_{fold}_s*.npz')),
+                   key=lambda f: int(f.rsplit('_s', 1)[1][:-4]))
+    if n:
+        files = files[:n]
     assert files, f'no hay {kind} para {exp}_{fold}'
     zs = [np.load(f) for f in files]
     return np.mean([z['P'] for z in zs], 0), zs[0]['times'].astype(str), len(files)
@@ -42,14 +45,14 @@ def hill_climb(preds, y, iters=40):
     return counts / counts.sum(), cur_r
 
 
-def fit(exps, fold, d=None):
+def fit(exps, fold, d=None, seeds=None):
     d = d or load()
     _, val = fold_masks(d['ttr'], fold)
     m = val & eval_mask(d['ttr'])
     Y = d['Ytr'][m]
     P = []
     for e in exps:
-        p, t, n = load_avg('oof', e, fold)
+        p, t, n = load_avg('oof', e, fold, (seeds or {}).get(e))
         assert (t == d['ttr'][m]).all(), f'horas OOF de {e} no coinciden'
         P.append(p)
     P = np.stack(P)                                                  # (M, n, 70, 35, 4)
