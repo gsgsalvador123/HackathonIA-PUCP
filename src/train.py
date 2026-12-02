@@ -131,11 +131,31 @@ def run(cfg, fold, seed, d=None, save=True, verbose=True):
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
     amp = cfg.amp and dev == 'cuda'
     p = prepare(cfg, fold, d)
-    tr = GPUData(p['Wtr'], p['ttr'], p['Rtr'], p['Atr'], dev, p['Ytr'])
-    te = GPUData(p['Wte'], p['tte'], p['Rte'], p['Ate'], dev)
-    sd = torch.as_tensor(p['sd_y'], device=dev)
     itr, ival = np.where(p['trn'])[0], np.where(p['val'])[0]
     tval = p['ttr'][ival]; Yval = p['Ytr'][ival]
+    sw, days = None, p['days']
+    if cfg.pseudo:
+        # E9: filas pseudo-etiquetadas (val del fold en la simulación; test en 'full') al final del train
+        z = np.load(os.path.join(ART, 'pseudo', cfg.pseudo + '.npz'))
+        Pp, tp = z['P'].astype(np.float32), z['times'].astype(str)
+        src_t, W_, R_, A_ = ((p['tte'], p['Wte'], p['Rte'], p['Ate']) if fold == 'full'
+                             else (p['ttr'], p['Wtr'], p['Rtr'], p['Atr']))
+        pos = {k: i for i, k in enumerate(src_t)}
+        ip = np.array([pos[k] for k in tp])
+        n0 = len(p['ttr'])
+        cat = lambda a, b: None if a is None else np.concatenate([a, b[ip]])
+        Wtr, Rtr, Atr = np.concatenate([p['Wtr'], W_[ip]]), np.concatenate([p['Rtr'], R_[ip]]), cat(p['Atr'], A_)
+        ttr_all, Ytr_all = np.concatenate([p['ttr'], tp]), np.concatenate([p['Ytr'], Pp])
+        itr = np.concatenate([itr, n0 + np.arange(len(ip))])
+        sw = np.ones(len(ttr_all), np.float32); sw[n0:] = cfg.pseudo_w
+        days = np.concatenate([p['days'], np.zeros(len(ip))])          # lo más reciente
+        tr = GPUData(Wtr, ttr_all, Rtr, Atr, dev, Ytr_all)
+    else:
+        tr = GPUData(p['Wtr'], p['ttr'], p['Rtr'], p['Atr'], dev, p['Ytr'])
+    te = GPUData(p['Wte'], p['tte'], p['Rte'], p['Ate'], dev)
+    sd = torch.as_tensor(p['sd_y'], device=dev)
+    sw_t = None if sw is None else torch.as_tensor(sw, device=dev)
+    vw = torch.as_tensor(cfg.loss_w, dtype=torch.float32, device=dev); vw = vw / vw.mean()
 
     model = build_model(cfg, p).to(dev)
     ema = None
@@ -161,18 +181,24 @@ def run(cfg, fold, seed, d=None, save=True, verbose=True):
     for ep in range(cfg.epochs):
         model.train(); t0 = time.time(); tot = 0.0
         if cfg.recency_tau > 0:
-            w = np.exp(-p['days'][itr] / cfg.recency_tau)
+            w = np.exp(-days[itr] / cfg.recency_tau)
             perm = np.random.choice(itr, len(itr), replace=True, p=w / w.sum())
         else:
             perm = np.random.permutation(itr)
         for s in range(0, len(perm), cfg.bs):
-            x, h, a, r, y = tr.batch(perm[s:s + cfg.bs])
+            bidx = perm[s:s + cfg.bs]
+            x, h, a, r, y = tr.batch(bidx)
             if cfg.noise > 0:
                 x = x + cfg.noise * torch.randn_like(x)
             yt = (y - r) / sd
             with torch.autocast('cuda', dtype=torch.float16, enabled=amp):
                 out = model(x, h, a)
-            loss = loss_fn(out.float(), yt)
+            if sw_t is None:
+                loss = loss_fn(out.float(), yt)
+            else:                                    # MSE normalizada con peso por muestra (pseudo-etiquetas)
+                wb = sw_t[torch.as_tensor(bidx, device=dev)]
+                per = (((out.float() - yt) ** 2).mean((1, 2)) * vw).mean(1)
+                loss = (per * wb).sum() / wb.sum()
             opt.zero_grad(set_to_none=True)
             scaler.scale(loss).backward(); scaler.step(opt); scaler.update(); sched.step()
             if ema is not None:

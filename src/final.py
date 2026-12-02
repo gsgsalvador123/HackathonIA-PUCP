@@ -25,6 +25,9 @@ def redondear_fp16(sdict):
 
 def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', seeds_desde=0):
     """miembros: {exp: n_semillas}; pesos: {exp: [wRH, wT, wU, wV]}. Devuelve (P_test_eval, times_eval)."""
+    # Inferencia en FP32 exacto: TF32 (activo por defecto en GPUs Ampere/Ada) difiere hasta ~0.01 de la CPU
+    torch.backends.cudnn.allow_tf32 = False
+    torch.backends.cuda.matmul.allow_tf32 = False
     os.makedirs(models_dir, exist_ok=True)
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
     check_idx = np.sort(np.random.default_rng(0).choice(len(d['ttr']), 20, replace=False))

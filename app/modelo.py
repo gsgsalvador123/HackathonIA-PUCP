@@ -20,6 +20,10 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+# FP32 exacto también en GPU (TF32 cambia los resultados ~1e-2 frente a la submission y a la CPU)
+torch.backends.cudnn.allow_tf32 = False
+torch.backends.cuda.matmul.allow_tf32 = False
+
 RAIZ = Path(__file__).resolve().parent.parent
 MODELS = RAIZ / 'models'
 VARS = ['RH', 'T', 'U', 'V']
@@ -229,10 +233,11 @@ class Miembro:
         self.nets = []
         for w in spec['weights']:
             if cfg['model'] == 'starter':
-                net = StarterNet(self.grid, sfe, n_lags=len(cfg['lags']), n_aux=n_aux,
+                # copias: los buffers de la red comparten memoria con el array y load_state_dict (fp16) los pisa
+                net = StarterNet(self.grid.copy(), sfe.copy(), n_lags=len(cfg['lags']), n_aux=n_aux,
                                  gfs_interp=cfg['gfs_interp'], w=cfg['width'], n_static_learn=cfg['n_static_learn'])
             else:
-                net = UNet(self.grid, sfe, n_lags=len(cfg['lags']), n_aux=n_aux, w=cfg['width'],
+                net = UNet(self.grid.copy(), sfe.copy(), n_lags=len(cfg['lags']), n_aux=n_aux, w=cfg['width'],
                            n_static_learn=cfg['n_static_learn'], dropout=cfg['dropout'])
             sd = torch.load(models_dir / w, map_location='cpu', weights_only=True)
             net.load_state_dict({k: v.float() for k, v in sd.items()})

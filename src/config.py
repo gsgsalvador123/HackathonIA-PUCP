@@ -19,6 +19,8 @@ class Config:
     target: str = 'clim'              # residuo respecto de 'clim' (anomalía) o 'base' (física)
     clim_days: int = 0                # >0: climatología (ref y aux) solo con los últimos N días del train
     recency_tau: float = 0.0          # >0: muestreo de train con peso exp((t − t_max)/tau días)
+    pseudo: str = ''                  # E9: artifacts/pseudo/<pseudo>.npz (P, times) con etiquetas del ensamble
+    pseudo_w: float = 0.5             # peso de las muestras pseudo-etiquetadas en la pérdida
     loss: str = 'mse_norm'            # 'mse_norm' | 'mse_phys' | 'metric' | 'huber'
     loss_w: tuple = (1.0, 1.0, 1.0, 1.0)   # peso por variable en la pérdida (RH, T, U, V)
     # entrenamiento
@@ -138,4 +140,10 @@ EXPS.update({
     'V1': dict(_E5b, loss_w=(0.5, 0.5, 1.5, 1.5)),
     'V2': dict(_E5b, loss_w=(0.25, 0.25, 1.75, 1.75)),
     'V3': dict(_E5b, loss_w=(0.0, 0.0, 1.0, 1.0)),          # especialista en viento
+})
+
+# E9: pseudo-etiquetado (simulación en F1 con el val pseudo-etiquetado; en 'full' con el test)
+EXPS.update({
+    'P1': dict(EXPS['E5b'], pseudo='F1_ens', pseudo_w=0.5),
+    'P2': dict(EXPS['E5b'], pseudo='F1_ens', pseudo_w=1.0),
 })

@@ -68,6 +68,9 @@ import numpy as np, pandas as pd, torch, torch.nn as nn, torch.nn.functional as 
 from dataclasses import asdict, dataclass, fields
 
 QUICK = os.environ.get('QUICK') == '1'
+# Si ya existen checkpoints de una corrida previa de ESTE notebook (artifacts_notebook/), se reutilizan.
+# En un entorno limpio (Kaggle/Colab) no existen y se entrena todo (~1 h en una GPU de laptop).
+REUSAR = os.environ.get('REUSAR', '1') == '1'
 # Raíz del repositorio: este notebook vive en train/
 ROOT = os.environ.get('NB_ROOT') or (os.path.abspath('..') if os.path.basename(os.getcwd()) == 'train' else os.getcwd())
 print('torch', torch.__version__, '· cuda', torch.cuda.is_available(), '· QUICK', QUICK, '· ROOT', ROOT)""")
@@ -91,8 +94,12 @@ t0 = time.time()
 for exp, n in MIEMBROS.items():
     cfg = get_config(exp, **({'epochs': 1} if QUICK else {}))
     for s in range(1 if QUICK else n):
-        r = run(cfg, 'full', s, d=d, verbose=False)
-        print(f'{exp} semilla {s}: {r["best_ep"]} épocas · {r["sec_per_epoch"]:.1f} s/época · {(time.time()-t0)/60:.1f} min acumulados', flush=True)
+        log_f = os.path.join(ART, 'logs', f'{exp}_full_s{s}.json')
+        if REUSAR and os.path.exists(log_f) and os.path.exists(os.path.join(ART, 'ckpt', f'{exp}_full_s{s}.pt')):
+            r = json.load(open(log_f)); nota = ' (checkpoint de una corrida previa de este notebook)'
+        else:
+            r = run(cfg, 'full', s, d=d, verbose=False); nota = ''
+        print(f'{exp} semilla {s}: {r["best_ep"]} épocas · {r["sec_per_epoch"]:.1f} s/época · {(time.time()-t0)/60:.1f} min acumulados{nota}', flush=True)
 print('Entrenamiento total:', round((time.time() - t0) / 60, 1), 'min')""")
     md('## 4. Pesos del producto (`models/`) y ensamble\n\nLos `state_dict` se guardan en fp16 (sin optimizador) y **la predicción de test se hace con esos mismos pesos redondeados**: el producto (`app/modelo.py`) reproduce exactamente la submission (`app/test_consistencia.py`).')
     code("""if QUICK:
