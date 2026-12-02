@@ -19,11 +19,11 @@ Un **ensamble de redes convolucionales de doble entrada** con pesos por variable
 
 | | |
 |---|---|
-| Arquitectura | Ensamble: redes de doble rama (0.14–0.5 M parámetros) + U-Net residual (5.7 M) |
-| Parámetros / tamaño de los pesos | [completar con models/] |
-| Score en el leaderboard público | [completar] (starter: 0.428; una sola red de 10 semillas: 0.479) |
-| Score en tu validación local | [completar] F1 (starter: 0.436) |
-| Tiempo de inferencia (24 horas de pronóstico) y hardware | [completar] s en CPU (laptop) |
+| Arquitectura | Ensamble de 26 redes: 10 de doble rama con contexto t−2…t+1 (0.14 M c/u), 10 de doble rama anchas (0.5 M c/u) y 6 U-Net residuales (5.7 M c/u), con pesos por variable |
+| Parámetros / tamaño de los pesos | ≈ 40 M parámetros · 88.7 MB en fp16 (`models/`) |
+| Score en el leaderboard público | **0.491** (starter: 0.428; una sola arquitectura con 10 semillas: 0.479) |
+| Score en tu validación local | 0.480 en F1, 16–30 jun (starter: 0.436) |
+| Tiempo de inferencia (24 horas de pronóstico) y hardware | ~7 s en la CPU de una laptop (30 h de GFS, incluye el contexto temporal) |
 
 ## 2. ¿Para quién es y qué problema le resuelve?
 
