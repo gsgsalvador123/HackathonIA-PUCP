@@ -1,0 +1,69 @@
+# RanchaAlerta · producción: docker compose up -d   (ver docs/DESPLIEGUE.md)
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ranchaalerta
+      POSTGRES_USER: ranchaalerta
+      POSTGRES_PASSWORD: ${RA_DB_PASSWORD:?Falta RA_DB_PASSWORD en .env}
+    volumes: [dbdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ranchaalerta"]
+      interval: 10s
+    networks: [interna]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks: [interna]
+
+  api:
+    build: { context: ., dockerfile: deploy/Dockerfile.api }
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      RA_ENV: production
+      DATABASE_URL: postgresql+psycopg://ranchaalerta:${RA_DB_PASSWORD}@db:5432/ranchaalerta
+    volumes: [rundata:/data]
+    depends_on: { db: { condition: service_healthy } }
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [interna]
+
+  worker:
+    build: { context: ., dockerfile: deploy/Dockerfile.api }
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      RA_ENV: production
+      DATABASE_URL: postgresql+psycopg://ranchaalerta:${RA_DB_PASSWORD}@db:5432/ranchaalerta
+    command: ["python", "-m", "api.worker"]
+    working_dir: /srv/app
+    volumes: [rundata:/data]
+    depends_on: { db: { condition: service_healthy } }
+    networks: [interna]
+
+  web:
+    build: { context: ., dockerfile: deploy/Dockerfile.web }
+    restart: unless-stopped
+    environment:
+      RA_API_URL: http://api:8000
+    depends_on: [api]
+    networks: [interna]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      RA_DOMINIO: ${RA_DOMINIO:?Falta RA_DOMINIO en .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on: [web, api]
+    networks: [interna]
+
+volumes: { dbdata: {}, rundata: {}, caddydata: {} }
+networks: { interna: {} }

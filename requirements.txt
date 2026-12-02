@@ -1,10 +1,20 @@
+# Modelo
 numpy==2.5.5
 pandas==3.1.2
 scipy==1.18.1
 matplotlib==3.11.2
-requests>=2.31
 torch==2.11.0
 lightgbm==4.7.0
 scikit-learn==1.9.1
 jupyter>=1.0
 kaggle
+# Producto (API)
+requests>=2.31
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+sqlalchemy==2.1.9
+pyjwt==2.15.1
+cryptography==51.0.0
+python-multipart
+httpx
+pytest

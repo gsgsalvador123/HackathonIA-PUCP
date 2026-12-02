@@ -1,0 +1,15 @@
+# API y worker de RanchaAlerta (misma imagen). PyTorch CPU: el modelo corre en segundos en CPU.
+FROM python:3.11-slim AS base
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+WORKDIR /srv
+RUN pip install --index-url https://download.pytorch.org/whl/cpu torch==2.11.0 \
+ && pip install numpy==2.5.5 pandas==3.1.2 requests fastapi==0.165.0 "uvicorn[standard]==0.55.0" \
+    sqlalchemy==2.1.9 "psycopg[binary]" pyjwt==2.15.1 cryptography==51.0.0 python-multipart httpx
+COPY app/ /srv/app/
+COPY models/ /srv/models/
+COPY data/static.npz /srv/data/static.npz
+RUN useradd --create-home --uid 10001 ra && mkdir -p /data && chown -R ra /data
+USER ra
+ENV RA_DATA_DIR=/data RA_STATIC_NPZ=/srv/data/static.npz
+EXPOSE 8000
+CMD ["uvicorn", "api.main:app", "--app-dir", "app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*", "--workers", "2"]

@@ -1,0 +1,22 @@
+# HTTPS automático (Let's Encrypt). Cambiar el dominio en .env: RA_DOMINIO
+{$RA_DOMINIO} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		-Server
+	}
+	# Límite de cuerpo (fotos de WhatsApp llegan por URL de Twilio, no por aquí)
+	request_body {
+		max_size 6MB
+	}
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+	log {
+		output stdout
+		format json
+	}
+}

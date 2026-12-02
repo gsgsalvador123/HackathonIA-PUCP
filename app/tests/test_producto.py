@@ -1,0 +1,186 @@
+"""Pruebas del producto. Correr desde la raíz:  python -m pytest app/tests -q"""
+import os
+import sys
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+APP = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(APP))
+os.environ.setdefault('RA_DATA_DIR', str(APP / 'data_runtime' / 'test'))
+
+import config_rancha as C  # noqa: E402
+from api import risk  # noqa: E402
+from api.risk import Hora, blight_units  # noqa: E402
+
+
+# ---------------------------------------------------------------------------
+# Tabla de blight units (Fry et al. 1983): casos frontera
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize('horas,t,clase,esperado', [
+    (0, 15, 'S', 0), (6, 15, 'S', 0), (7, 15, 'S', 5), (9, 15, 'S', 5), (10, 15, 'S', 6), (13, 15, 'S', 7),
+    (24, 15, 'S', 7), (30, 15, 'S', 7),                  # más de 24 h se trata como 24
+    (6, 10, 'MS', 0), (7, 10, 'MS', 1), (10, 10, 'MS', 2), (19, 10, 'MS', 5),
+    (9, 10, 'MR', 0), (10, 10, 'MR', 1), (16, 10, 'MR', 3),
+    (24, 28, 'S', 0), (24, 1, 'S', 0),                  # demasiado calor o frío: 0
+    (7, 25, 'S', 1), (19, 25, 'S', 5), (16, 25, 'MR', 1), (13, 5, 'S', 2), (13, 5, 'MS', 1),
+])
+def test_blight_units(horas, t, clase, esperado):
+    assert blight_units(horas, t, clase) == esperado
+
+
+def test_bandas_borde():
+    assert risk.banda_temperatura(22.4) == '13-22'
+    assert risk.banda_temperatura(22.6) == '23-27'
+    assert risk.banda_temperatura(12.4) == '8-12'
+    assert risk.banda_temperatura(2.4) == '<3'
+
+
+def _serie(n, rh=95.0, tc=15.0, viento=2.0, lluvia=0.0, inicio=datetime(2026, 2, 1, 12)):
+    return [Hora(t=inicio + timedelta(hours=k), rh=rh, tc=tc, viento=viento, lluvia=lluvia) for k in range(n)]
+
+
+def test_rancha_periodo_mediodia():
+    # 10 h húmedas que empiezan a las 12:00 → un periodo, 6 BU (13-22 °C, S)
+    h = _serie(10) + _serie(14, rh=50, inicio=datetime(2026, 2, 1, 22))
+    dias = risk.rancha_por_dia(h, 'S')
+    assert len(dias) == 1 and dias[0].bu == 6 and dias[0].racha_max_h == 10
+
+
+def test_lluvia_cuenta_como_humeda():
+    h = _serie(8, rh=60, lluvia=1.0)
+    assert risk.rancha_por_dia(h, 'S')[0].bu == 5
+
+
+def test_nivel_aplicar_y_regla_5_dias():
+    h = _serie(24 * 6)                                     # 6 días saturados: 7 BU por día
+    hoy = datetime(2026, 2, 7, 12)
+    assert risk.evaluar_parcela(h, 'S', hoy, None)['rancha']['nivel'] == 'APLICAR'
+    # aplicó hace 3 días: aunque supere el umbral, no se recomienda volver a aplicar
+    r = risk.evaluar_parcela(h, 'S', hoy, hoy - timedelta(days=3))
+    assert r['rancha']['nivel'] != 'APLICAR'
+
+
+# ---------------------------------------------------------------------------
+# Ventana de aplicación
+# ---------------------------------------------------------------------------
+def test_ventana_apta_de_dia():
+    h = _serie(72, rh=70, tc=15, viento=2.2, inicio=datetime(2026, 2, 1, 0))
+    v = risk.ventana_aplicacion(h, datetime(2026, 2, 1, 0))
+    assert v and all(C.HORA_LIMA_INICIO <= datetime.fromisoformat(b['inicio']).hour < C.HORA_LIMA_FIN for b in v)
+
+
+def test_ventana_descarta_viento_y_lluvia():
+    fuerte = _serie(72, rh=70, viento=5.0, inicio=datetime(2026, 2, 1, 0))
+    assert risk.ventana_aplicacion(fuerte, datetime(2026, 2, 1, 0)) == []
+    lluvia = _serie(72, rh=70, viento=2.2, lluvia=1.0, inicio=datetime(2026, 2, 1, 0))
+    assert risk.ventana_aplicacion(lluvia, datetime(2026, 2, 1, 0)) == []
+
+
+def test_helada():
+    h = _serie(24, tc=-1.5, inicio=datetime(2026, 7, 1, 0))
+    assert risk.helada(h, datetime(2026, 7, 1, 0))['nivel'] == 'ALERTA'
+    h = _serie(24, tc=1.5, inicio=datetime(2026, 7, 1, 0))
+    assert risk.helada(h, datetime(2026, 7, 1, 0))['nivel'] == 'VIGILANCIA'
+
+
+# ---------------------------------------------------------------------------
+# Píxel desde lat/lon: fila 0 = SUR
+# ---------------------------------------------------------------------------
+def test_pixel_orientacion():
+    from api.pipeline import pixel_de, static
+    st = static()
+    i_sur, _ = pixel_de(float(st['wrf_lats'].min()), -77.5)
+    i_norte, _ = pixel_de(float(st['wrf_lats'].max()), -77.5)
+    assert i_sur == 0 and i_norte == 69
+    _, j_oeste = pixel_de(-9.3, float(st['wrf_lons'].min()))
+    assert j_oeste == 0
+    # Huaraz (~3050 m): el DEM del píxel debe ser de valle andino, no de costa
+    i, j = pixel_de(-9.528, -77.528)
+    assert 2500 < st['dem'][i, j] < 3600
+
+
+def test_suavizado_reinicio_wrf():
+    from api.pipeline import suavizar_reinicio_wrf
+    t = np.array(['2026020122', '2026020123', '2026020200', '2026020201'])
+    Y = np.zeros((4, 1, 1, 4), np.float32); Y[:, 0, 0, 1] = [10, 9, 6, 9]
+    assert suavizar_reinicio_wrf(Y, t)[2, 0, 0, 1] == pytest.approx(9.0)
+
+
+# ---------------------------------------------------------------------------
+# Seguridad
+# ---------------------------------------------------------------------------
+def test_password_y_pii():
+    from api.security import hash_password, verify_password, hash_telefono, normalizar_telefono
+    h = hash_password('clave-segura-123')
+    assert verify_password('clave-segura-123', h) and not verify_password('otra', h)
+    assert normalizar_telefono('987 654 321') == '+51987654321'
+    assert hash_telefono('987654321') == hash_telefono('+51 987 654 321')
+
+
+def test_firma_twilio(monkeypatch):
+    from api import security, settings
+    monkeypatch.setattr(settings, 'TWILIO_AUTH_TOKEN', 'token-de-prueba')
+    import base64, hashlib, hmac
+    url, params = 'https://ejemplo.pe/api/webhook/whatsapp', {'Body': 'hola', 'From': 'whatsapp:+51900000001'}
+    s = url + ''.join(k + params[k] for k in sorted(params))
+    firma = base64.b64encode(hmac.new(b'token-de-prueba', s.encode(), hashlib.sha1).digest()).decode()
+    assert security.firma_twilio_valida(url, params, firma)
+    assert not security.firma_twilio_valida(url, params, 'falsa')
+
+
+# ---------------------------------------------------------------------------
+# API: webhook simulado, CSRF, comparador (usa la BD de desarrollo sembrada)
+# ---------------------------------------------------------------------------
+@pytest.fixture(scope='module')
+def cliente():
+    from fastapi.testclient import TestClient
+    from api.db import SessionLocal
+    from api.models import Corrida
+    from api.main import app
+    db = SessionLocal()
+    if not db.query(Corrida).first():                  # BD de pruebas aislada: se siembra una vez
+        import subprocess
+        subprocess.run([sys.executable, str(APP.parent / 'scripts' / 'seed.py')], check=True,
+                       env={**os.environ}, capture_output=True)
+    db.close()
+    from api.db import engine
+    engine.dispose()                                   # descarta conexiones abiertas antes de recrear la BD
+    return TestClient(app)
+
+
+def _login(c):
+    from api.settings import DATA_DIR                  # credenciales de la BD que usa la API (la de pruebas)
+    cred = (DATA_DIR / 'CREDENCIALES_DEMO.txt').read_text(encoding='utf-8').split('\n')[1:]
+    adm = [l.split() for l in cred if l.startswith('admin')][0]
+    r = c.post('/api/auth/login', json={'email': adm[1], 'password': adm[2]}, headers={'X-RA-CSRF': '1'})
+    assert r.status_code == 200, r.text
+
+
+def test_csrf_y_auth(cliente):
+    assert cliente.post('/api/auth/login', json={'email': 'x@y.z', 'password': 'x'}).status_code == 403
+    assert cliente.get('/api/kpis').status_code in (401, 200)
+
+
+def test_webhook_registro_completo(cliente):
+    tel = '+51 900 123 4' + str(np.random.randint(10, 99))
+    for texto in ['Hola', '1', 'SI']:
+        r = cliente.post('/api/webhook/whatsapp', data={'From': f'whatsapp:{tel}', 'Body': texto})
+        assert r.status_code == 200
+    cliente.post('/api/webhook/whatsapp', data={'From': f'whatsapp:{tel}', 'Body': '', 'Latitude': '-9.28', 'Longitude': '-77.64'})
+    r = cliente.post('/api/webhook/whatsapp', data={'From': f'whatsapp:{tel}', 'Body': '2'})
+    assert r.status_code == 200
+    _login(cliente)
+    conv = cliente.get('/api/simulador/conversacion', params={'telefono': tel}).json()
+    assert any('registrada' in m['texto'] for m in conv if m['dir'] == 'out')
+
+
+def test_comparador(cliente):
+    _login(cliente)
+    pares = cliente.get('/api/comparador').json()['pares']
+    assert len(pares) == 2
+    a, b = pares
+    assert a['parcela']['altitud'] <= b['parcela']['altitud']
+    assert {'modelo', 'base'} <= set(a)
