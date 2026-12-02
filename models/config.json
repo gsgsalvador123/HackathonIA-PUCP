@@ -1,0 +1,71 @@
+{
+ "version": 1,
+ "members": [
+  {
+   "name": "S1r45",
+   "fold": "full",
+   "cfg": {
+    "exp": "S1r45",
+    "model": "starter",
+    "width": 64,
+    "n_static_learn": 8,
+    "dropout": 0.0,
+    "lags": [
+     2,
+     1,
+     0
+    ],
+    "static_feats": [
+     "dem",
+     "dz",
+     "slope",
+     "asp_sin",
+     "asp_cos",
+     "tpi3",
+     "tpi5",
+     "tpi15",
+     "lat",
+     "lon"
+    ],
+    "gfs_interp": false,
+    "aux": [
+     "clim",
+     "base"
+    ],
+    "target": "clim",
+    "clim_days": 0,
+    "recency_tau": 45,
+    "loss": "mse_norm",
+    "epochs": 25,
+    "bs": 32,
+    "lr": 0.002,
+    "wd": 0.0001,
+    "sched": "onecycle",
+    "warmup": 0.05,
+    "ema": 0.0,
+    "amp": false,
+    "patience": 0,
+    "noise": 0.0
+   },
+   "weights": [
+    "S1r45_s0.pt",
+    "S1r45_s1.pt",
+    "S1r45_s2.pt",
+    "S1r45_s3.pt",
+    "S1r45_s4.pt",
+    "S1r45_s5.pt",
+    "S1r45_s6.pt",
+    "S1r45_s7.pt",
+    "S1r45_s8.pt",
+    "S1r45_s9.pt"
+   ],
+   "stats": "stats_S1r45.npz",
+   "var_weights": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ ]
+}

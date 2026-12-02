@@ -112,3 +112,19 @@ EXPS.update({
     'E3b': dict(_U1, loss='metric'),            # la métrica misma por batch
     'E4b': dict(_U1, target='base'),            # residuo vs. base física (en vez de clim)
 })
+
+# E5: contexto temporal sobre S1r45 (lag<0 = horas futuras del GFS, disponibles en test y en el pronóstico del producto)
+_S = EXPS['S1r45']
+EXPS.update({
+    'E5a': dict(_S, lags=(4, 3, 2, 1, 0)),
+    'E5b': dict(_S, lags=(2, 1, 0, -1)),
+    'E5c': dict(_S, lags=(2, 1, 0, -1, -2)),
+    'E5d': dict(_S, lags=(4, 3, 2, 1, 0, -1, -2, -3)),
+    'E5e': dict(_S, lags=(6, 3, 2, 1, 0, -1, -2, -3, -6)),
+})
+
+# Capacidad del modelo rápido (S1r45)
+EXPS.update({
+    'S1w128': dict(EXPS['S1r45'], width=128),
+    'S1e40': dict(EXPS['S1r45'], epochs=40),
+})

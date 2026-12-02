@@ -24,3 +24,12 @@ artifacts/
 submission*.csv
 submission*.zip
 submissions/
+
+# Producto
+app/data_runtime/
+app/salidas/
+app/web/node_modules/
+app/web/.next/
+# Sí se versionan: pesos/stats del modelo y el episodio de demo
+!models/*.npz
+!app/demo/gfs_demo.npz

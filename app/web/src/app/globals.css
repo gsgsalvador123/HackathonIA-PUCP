@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+html, body { height: 100%; }
+body { @apply bg-[#f6f5f0] text-stone-800 antialiased; }
+
+@layer components {
+  .tarjeta { @apply rounded-2xl bg-white shadow-suave ring-1 ring-stone-900/5; }
+  .etiqueta { @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-500; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition
+         focus:outline-none focus-visible:ring-2 focus-visible:ring-chacra-500 focus-visible:ring-offset-2 disabled:opacity-50; }
+  .btn-primario { @apply btn bg-chacra-700 text-white hover:bg-chacra-800; }
+  .btn-sec { @apply btn bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-50; }
+  .chip { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1; }
+}
+
+/* MapLibre: controles discretos */
+.maplibregl-ctrl-group { @apply rounded-xl shadow-suave ring-1 ring-stone-900/10 !important; }
+.maplibregl-popup-content { @apply rounded-xl p-3 shadow-suave !important; font-family: var(--font-sans); }
+.maplibregl-ctrl-attrib { font-size: 10px; }
