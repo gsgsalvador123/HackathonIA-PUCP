@@ -20,6 +20,7 @@ class Config:
     clim_days: int = 0                # >0: climatología (ref y aux) solo con los últimos N días del train
     recency_tau: float = 0.0          # >0: muestreo de train con peso exp((t − t_max)/tau días)
     loss: str = 'mse_norm'            # 'mse_norm' | 'mse_phys' | 'metric' | 'huber'
+    loss_w: tuple = (1.0, 1.0, 1.0, 1.0)   # peso por variable en la pérdida (RH, T, U, V)
     # entrenamiento
     epochs: int = 25
     bs: int = 32
@@ -56,6 +57,8 @@ def _parse(s, cur):
         return float(s)
     if isinstance(cur, tuple):
         items = [x for x in s.split(',') if x != '']
+        if cur and isinstance(cur[0], float):
+            return tuple(float(x) for x in items)
         if cur and isinstance(cur[0], int):
             return tuple(int(x) for x in items)
         try:
@@ -127,4 +130,12 @@ EXPS.update({
 EXPS.update({
     'S1w128': dict(EXPS['S1r45'], width=128),
     'S1e40': dict(EXPS['S1r45'], epochs=40),
+})
+
+# Pérdida ponderada hacia el viento (V y U son lo que más pesa en la métrica)
+_E5b = EXPS['E5b']
+EXPS.update({
+    'V1': dict(_E5b, loss_w=(0.5, 0.5, 1.5, 1.5)),
+    'V2': dict(_E5b, loss_w=(0.25, 0.25, 1.75, 1.75)),
+    'V3': dict(_E5b, loss_w=(0.0, 0.0, 1.0, 1.0)),          # especialista en viento
 })

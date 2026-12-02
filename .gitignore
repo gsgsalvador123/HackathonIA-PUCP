@@ -33,3 +33,4 @@ app/web/.next/
 # Sí se versionan: pesos/stats del modelo y el episodio de demo
 !models/*.npz
 !app/demo/gfs_demo.npz
+artifacts_notebook/

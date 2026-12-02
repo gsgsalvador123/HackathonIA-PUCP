@@ -5,11 +5,15 @@ import torch.nn.functional as F
 D = torch.tensor([25.360, 2.0652, 2.6776, 2.0876])
 
 
-def make_loss(name, sd):
+def make_loss(name, sd, var_w=(1.0, 1.0, 1.0, 1.0)):
     d = D.to(sd.device)
     w = (sd / d) ** 2                      # pondera cada variable como en la métrica
+    vw = torch.tensor(var_w, dtype=torch.float32, device=sd.device)
+    vw = vw / vw.mean()
 
     def mse_norm(out, y):                  # (c) starter: MSE sobre lo normalizado por desviación
+        if bool((vw != 1).any()):
+            return (((out - y) ** 2).mean((0, 1, 2)) * vw).mean()
         return F.mse_loss(out, y)
 
     def mse_phys(out, y):                  # (a) MSE física ponderada por 1/D²

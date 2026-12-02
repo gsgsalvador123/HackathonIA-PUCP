@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
-from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy import func
@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from . import settings as S
 from .bot import alerta_vecinal, enviar_alertas, manejar_mensaje, ultima_corrida
 from .catalogos import NIVEL_EMOJI
-from .db import Base, engine, get_db
+from .db import Base, SessionLocal, engine, get_db
 from .models import (Agricultor, AlertaVecinal, Aplicacion, Auditoria, Caserio, Corrida, Mensaje, Parcela,
                      ReporteCampo, RiesgoParcelaDia, UsuarioPanel)
 from .pipeline import LIMA, cargar_corrida, ejecutar_corrida, static, utc_a_lima
@@ -139,9 +139,23 @@ class CorridaIn(BaseModel):
     hasta: str | None = Field(default=None, pattern=r'^\d{4}-\d{2}-\d{2}$')
 
 
+_CORRIENDO = {'activo': False}
+
+
+def _corrida_en_fondo(modo, desde, hasta):
+    db = SessionLocal()
+    try:
+        ejecutar_corrida(db, modo, desde, hasta)
+    except Exception:
+        log.exception('falló la corrida %s', modo)
+    finally:
+        _CORRIENDO['activo'] = False
+        db.close()
+
+
 @app.post('/api/corridas')
-def nueva_corrida(data: CorridaIn, request: Request, u: Usuario = Depends(requiere('superadmin', 'admin')),
-                  db: Session = Depends(get_db)):
+def nueva_corrida(data: CorridaIn, request: Request, tareas: BackgroundTasks,
+                  u: Usuario = Depends(requiere('superadmin', 'admin')), db: Session = Depends(get_db)):
     if data.modo == 'historico':
         if not data.desde:
             raise HTTPException(422, 'Falta la fecha de inicio')
@@ -149,10 +163,18 @@ def nueva_corrida(data: CorridaIn, request: Request, u: Usuario = Depends(requie
         d1 = datetime.strptime(data.hasta or data.desde, '%Y-%m-%d')
         if not (0 <= (d1 - d0).days <= 7):
             raise HTTPException(422, 'El rango debe ser de 0 a 7 días')
-    c = ejecutar_corrida(db, data.modo, data.desde, data.hasta)
-    auditar(db, u, 'corrida', request, modo=data.modo, id=c.id)
+    if data.modo == 'demo':                    # episodio guardado: segundos
+        c = ejecutar_corrida(db, data.modo)
+        auditar(db, u, 'corrida', request, modo=data.modo, id=c.id)
+        db.commit()
+        return {'id': c.id, 'nota': c.nota, 'en_proceso': False}
+    if _CORRIENDO['activo']:                   # evita corridas simultáneas (y abuso de la cuota de Open-Meteo)
+        raise HTTPException(409, 'Ya hay una corrida en proceso')
+    _CORRIENDO['activo'] = True
+    tareas.add_task(_corrida_en_fondo, data.modo, data.desde, data.hasta)
+    auditar(db, u, 'corrida', request, modo=data.modo, en_fondo=True)
     db.commit()
-    return {'id': c.id, 'nota': c.nota}
+    return {'id': None, 'nota': 'Corrida en proceso: descarga del GFS y modelo (≈3 min).', 'en_proceso': True}
 
 
 def _dia_hora(d):

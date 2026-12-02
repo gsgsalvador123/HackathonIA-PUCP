@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type Kpis, type Meta, type Parcela } from '@/lib/api';
 import { Aviso, Cargando, Kpi, NivelBadge } from '@/components/ui';
+import Operacion from '@/components/Operacion';
 
 const Mapa = dynamic(() => import('@/components/Mapa'), { ssr: false, loading: () => <Cargando texto="Cargando mapa…" /> });
 
@@ -25,7 +26,7 @@ export default function Panel() {
   const [hora, setHora] = useState(0);
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  const cargar = useCallback(() => {
     Promise.all([api.kpis(), api.parcelas(), api.meta()])
       .then(([k, p, m]) => {
         setKpis(k); setParcelas(p); setMeta(m);
@@ -33,6 +34,7 @@ export default function Panel() {
       })
       .catch((e) => setError(e.message));
   }, []);
+  useEffect(() => { cargar(); }, [cargar]);
 
   const irA = useCallback((id: number) => router.push(`/parcelas/${id}`), [router]);
   const capaInfo = CAPAS.find((c) => c.id === capa)!;
@@ -48,7 +50,7 @@ export default function Panel() {
           <p className="etiqueta">Panel institucional</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">Riesgo de rancha en tus chacras</h1>
           <p className="mt-1 text-sm text-stone-500">
-            Corrida del {kpis.corrida?.referencia_lima} (hora de Lima) · {meta.fuente === 'demo' ? 'episodio de demostración' : meta.fuente}
+            Corrida del {kpis.corrida?.referencia_lima} (hora de Lima) · {meta.fuente === 'demo' ? 'episodio de demostración (lluvias, fin de enero 2026)' : meta.fuente === 'actual' ? 'pronóstico GFS de hoy' : meta.nota}
           </p>
         </div>
         <span className="chip bg-cielo-50 text-cielo-700 ring-cielo-100">Modelo de IA · 3 km sobre GFS 27 km</span>
@@ -117,6 +119,7 @@ export default function Panel() {
           </ul>
         </section>
       </div>
+      <Operacion alTerminar={cargar} />
       <Aviso>
         Índice de riesgo agronómico calculado con el modelo de downscaling (RH, T y viento a 3 km). No es un aviso meteorológico:
         consulta los avisos oficiales del Senamhi. RanchaAlerta indica el momento de aplicar, nunca productos ni dosis.

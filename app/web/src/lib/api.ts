@@ -62,7 +62,7 @@ export const api = {
   meta: (id = 0) => req<Meta>(`/api/corridas/${id}/meta`),
   corridas: () => req<{ id: number; fuente: string; desde: string; hasta: string; nota: string; creado: string }[]>('/api/corridas'),
   nuevaCorrida: (modo: string, desde?: string, hasta?: string) =>
-    req<{ id: number; nota: string }>('/api/corridas', { method: 'POST', body: JSON.stringify({ modo, desde, hasta }) }),
+    req<{ id: number | null; nota: string; en_proceso: boolean }>('/api/corridas', { method: 'POST', body: JSON.stringify({ modo, desde, hasta }) }),
   comparador: () => req<{ pares: { parcela: Parcela; modelo: Resultado; base: Resultado }[] }>('/api/comparador'),
   visitas: () => req<(Parcela & { reportes_pendientes: number; distancia_km: number; prioridad: number })[]>('/api/tecnico/visitas'),
   reportes: () => req<{ id: number; parcela_id: number | null; tipo: string; estado: string; foto: boolean; creado: string }[]>('/api/reportes'),

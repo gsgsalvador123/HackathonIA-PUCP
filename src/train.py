@@ -22,7 +22,7 @@ from .data import ROOT, fold_masks, load, windows
 from .features import (climatology, fit_lapse, interp_to_wrf, make_grid, physical_base,
                        stack_static, static_features, x_stats)
 from .losses import make_loss
-from .metric import eval_mask, hour, official_score, relative_score
+from .metric import D as D_, eval_mask, hour, official_score, relative_score
 from .models.starter import StarterNet
 from .models.unet import UNet
 
@@ -151,7 +151,7 @@ def run(cfg, fold, seed, d=None, save=True, verbose=True):
         f = lambda s: (s + 1) / wu if s < wu else 0.5 * (1 + np.cos(np.pi * (s - wu) / max(1, steps - wu)))
         sched = torch.optim.lr_scheduler.LambdaLR(opt, f)
     scaler = torch.amp.GradScaler('cuda', enabled=amp)
-    loss_fn = make_loss(cfg.loss, sd)
+    loss_fn = make_loss(cfg.loss, sd, cfg.loss_w)
     n_par = sum(q.numel() for q in model.parameters())
     if verbose:
         print(f'[{cfg.exp}|{fold}|s{seed}] params {n_par/1e6:.2f}M · train {len(itr)} · val {len(ival)} · '
@@ -186,8 +186,11 @@ def run(cfg, fold, seed, d=None, save=True, verbose=True):
             P = predict(evm, tr, ival, sd, amp)
             sc, rm = official_score(P, Yval, tval)
             rec.update(score=sc, rel=relative_score(P, Yval, tval, p['clim']), rmse=rm)
-            if sc > best:
-                best, best_ep, bad = sc, ep + 1, 0
+            # selección de época con las variables que se entrenan (especialistas: solo esas)
+            usar = [k for k, wv in enumerate(cfg.loss_w) if wv > 0]
+            sc_sel = 1 - np.mean([list(rm.values())[k] / D_[k] for k in usar])
+            if sc_sel > best:
+                best, best_ep, bad = sc_sel, ep + 1, 0
                 best_state = {k: v.detach().clone() for k, v in evm.state_dict().items()}
             else:
                 bad += 1
