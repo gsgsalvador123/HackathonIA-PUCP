@@ -12,12 +12,15 @@ class Config:
     dropout: float = 0.0
     # inputs
     lags: tuple = (2, 1, 0)           # horas del GFS: t-2, t-1, t
+    init_frame: bool = False          # + GFS de las 00 UTC del día (condición inicial de la simulación WRF)
     static_feats: tuple = ('dem',)    # features estáticas en la grilla fina
     gfs_interp: bool = False          # GFS de la ventana interpolado a la grilla fina como input
     aux: tuple = ()                   # inputs dinámicos finos: 'clim', 'base'
     # objetivo y pérdida
     target: str = 'clim'              # residuo respecto de 'clim' (anomalía) o 'base' (física)
     clim_days: int = 0                # >0: climatología (ref y aux) solo con los últimos N días del train
+    base_cc: bool = True              # base física: RH ajustada por Clausius-Clapeyron
+    base_lapse_h: bool = False        # base física: gradiente térmico distinto para cada hora UTC (inversiones)
     recency_tau: float = 0.0          # >0: muestreo de train con peso exp((t − t_max)/tau días)
     pseudo: str = ''                  # E9: artifacts/pseudo/<pseudo>.npz (P, times) con etiquetas del ensamble
     pseudo_w: float = 0.5             # peso de las muestras pseudo-etiquetadas en la pérdida
@@ -164,4 +167,32 @@ EXPS.update({'UBm': dict(EXPS['E3b'], target='base')})     # U-Net con pérdida 
 EXPS.update({
     'TBm': dict(EXPS['TB'], loss='metric'),
     'SBm': dict(EXPS['SB'], loss='metric'),
+})
+
+# Base MOS (ridge por píxel) como referencia del residuo
+EXPS.update({
+    'TM': dict(EXPS['E5b'], target='mos'),       'TMc': dict(EXPS['E5b'], target='mosc'),
+    'UM': dict(EXPS['UBm'], target='mos'),       'UMc': dict(EXPS['UBm'], target='mosc'),
+})
+
+EXPS.update({
+    'TB2': dict(EXPS['TB'], base_cc=False),
+    'TBh': dict(EXPS['TB'], base_lapse_h=True),
+    'TBh2': dict(EXPS['TB'], base_lapse_h=True, base_cc=False),
+})
+EXPS.update({
+    'UBv': dict(EXPS['UB'], loss_w=(0.6, 0.6, 1.4, 1.4)),    # U-Net base física, más peso al viento
+    'UB64': dict(EXPS['UB'], width=64),
+    'UBr': dict(EXPS['UB'], recency_tau=45),
+})
+
+# Condición inicial: GFS de las 00 UTC del mismo día (el WRF arranca cada día a las 00 UTC)
+EXPS.update({
+    'E5bi': dict(EXPS['E5b'], init_frame=True),
+    'TBi': dict(EXPS['TB'], init_frame=True),
+})
+EXPS.update({
+    'UB64e60': dict(EXPS['UB64'], epochs=60),
+    'UB64m': dict(EXPS['UBm'], width=64),
+    'UB64me60': dict(EXPS['UBm'], width=64, epochs=60),
 })

@@ -19,8 +19,8 @@ import torch
 
 from .config import get_config
 from .data import ROOT, fold_masks, load, windows
-from .features import (climatology, fit_lapse, interp_to_wrf, make_grid, physical_base,
-                       stack_static, static_features, x_stats)
+from .features import (climatology, fit_lapse, interp_to_wrf, make_grid, mos_features, physical_base,
+                       ridge_fit, ridge_predict, stack_static, static_features, x_stats)
 from .losses import make_loss
 from .metric import D as D_, eval_mask, hour, official_score, relative_score
 from .models.starter import StarterNet
@@ -33,6 +33,38 @@ def seed_all(s):
     random.seed(s); np.random.seed(s); torch.manual_seed(s); torch.cuda.manual_seed_all(s)
     torch.backends.cudnn.benchmark = False
     torch.backends.cudnn.deterministic = True
+
+
+MOS_LAGS = (2, 1, 0, -1)
+
+
+def mos_base(variante, fold, Xtr, ttr, Xte, tte, Ytr, trn, grid, clim):
+    """Base MOS: ridge por píxel ajustado SOLO con el train del fold (caché en artifacts/mos/).
+    'mos' = GFS local (t-2…t+1) + armónicos de la hora; 'mosc' = además la climatología horaria."""
+    ruta = os.path.join(ART, 'mos', f'{fold}_{variante}_cf.npz')
+    if os.path.exists(ruta):
+        z = np.load(ruta)
+        return z['Rtr'], z['Rte'], dict(W=z['W'], mu=z['mu'], sd=z['sd'])
+    def feats(X, t):
+        Wn = windows(X, t, MOS_LAGS)
+        N, L = Wn.shape[:2]
+        Wi = interp_to_wrf(Wn.reshape(N * L, 17, 13, 4), grid).reshape(N, L, 70, 35, 4)
+        return mos_features(Wi, hour(t), clim[hour(t)] if variante == 'mosc' else None)
+    Ftr, Fte = feats(Xtr, ttr), feats(Xte, tte)
+    R = ridge_fit(Ftr[trn], Ytr[trn].reshape(-1, 2450, 4))
+    Rtr = ridge_predict(Ftr, R).reshape(-1, 70, 35, 4)              # val/test: ajuste con todo el train
+    # Filas de train: predicción "fuera de bloque" (5 bloques temporales) para que la red no vea
+    # residuos optimistas de una regresión que ya conoce esas filas (stacking honesto)
+    itr = np.where(trn)[0]
+    for blq in np.array_split(itr, 5):
+        resto = np.setdiff1d(itr, blq)
+        Rb = ridge_fit(Ftr[resto], Ytr[resto].reshape(-1, 2450, 4))
+        Rtr[blq] = ridge_predict(Ftr[blq], Rb).reshape(-1, 70, 35, 4)
+    Rte = ridge_predict(Fte, R).reshape(-1, 70, 35, 4)
+    Rtr[..., 0] = np.clip(Rtr[..., 0], 0, 100); Rte[..., 0] = np.clip(Rte[..., 0], 0, 100)
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    np.savez(ruta, Rtr=Rtr, Rte=Rte, **R)
+    return Rtr, Rte, R
 
 
 def days_to_end(t, trn):
@@ -60,12 +92,28 @@ def prepare(cfg, fold, d=None):
         clim_ref = climatology(Ytr[rec], ttr[rec])
     It_tr, It_te = interp_to_wrf(Xtr, grid), interp_to_wrf(Xte, grid)
     lapse = fit_lapse(It_tr[trn], Ytr[trn], dz)
-    Btr, Bte = physical_base(It_tr, dz, lapse), physical_base(It_te, dz, lapse)
+    if cfg.base_lapse_h:                     # un (a, γ) por hora UTC, ajustado solo con el train del fold
+        htr_, hte_ = hour(ttr), hour(tte)
+        lapse_h = [fit_lapse(It_tr[trn & (htr_ == k)], Ytr[trn & (htr_ == k)], dz) for k in range(24)]
+        def base_h(It, hh):
+            B = np.empty_like(It)
+            for k in range(24):
+                m = hh == k
+                if m.any():
+                    B[m] = physical_base(It[m], dz, lapse_h[k], rh_cc=cfg.base_cc)
+            return B
+        Btr, Bte = base_h(It_tr, htr_), base_h(It_te, hte_)
+        lapse = dict(lapse, a_h=[l['a'] for l in lapse_h], gamma_h=[l['gamma'] for l in lapse_h])
+    else:
+        Btr, Bte = physical_base(It_tr, dz, lapse, rh_cc=cfg.base_cc), physical_base(It_te, dz, lapse, rh_cc=cfg.base_cc)
 
+    mos = None
     if cfg.target == 'clim':
         Rtr, Rte = clim_ref[hour(ttr)], clim_ref[hour(tte)]
     elif cfg.target == 'base':
         Rtr, Rte = Btr, Bte
+    elif cfg.target in ('mos', 'mosc'):
+        Rtr, Rte, mos = mos_base(cfg.target, fold, Xtr, ttr, Xte, tte, Ytr, trn, grid, clim)
     else:
         raise ValueError(cfg.target)
     sd_y = (Ytr[trn] - Rtr[trn]).std((0, 1, 2)).astype(np.float32)
@@ -78,24 +126,24 @@ def prepare(cfg, fold, d=None):
             parts.append(((src - mu_v) / sd_v).transpose(0, 3, 1, 2))
         return np.concatenate(parts, 1).astype(np.float32) if parts else None
 
-    Wtr = (windows(Xtr, ttr, cfg.lags) - mu_x) / sd_x
-    Wte = (windows(Xte, tte, cfg.lags) - mu_x) / sd_x
+    Wtr = (windows(Xtr, ttr, cfg.lags, cfg.init_frame) - mu_x) / sd_x
+    Wte = (windows(Xte, tte, cfg.lags, cfg.init_frame) - mu_x) / sd_x
     return dict(
         trn=trn, val=val, ttr=ttr, tte=tte, Ytr=Ytr, grid=grid,
         static=stack_static(st, cfg.static_feats), Wtr=Wtr, Wte=Wte, Rtr=Rtr, Rte=Rte,
         Atr=aux_of(ttr, Btr), Ate=aux_of(tte, Bte), sd_y=sd_y, clim=clim, clim_ref=clim_ref,
         days=days_to_end(ttr, trn),
-        stats=dict(mu_x=mu_x, sd_x=sd_x, sd_y=sd_y, lapse=lapse, mu_v=mu_v, sd_v=sd_v),
+        stats=dict(mu_x=mu_x, sd_x=sd_x, sd_y=sd_y, lapse=lapse, mu_v=mu_v, sd_v=sd_v), mos=mos,
     )
 
 
 def build_model(cfg, p):
     n_aux = 0 if p['Atr'] is None else p['Atr'].shape[1]
     if cfg.model == 'starter':
-        return StarterNet(p['grid'], p['static'], n_lags=len(cfg.lags), n_aux=n_aux,
+        return StarterNet(p['grid'], p['static'], n_lags=len(cfg.lags) + int(cfg.init_frame), n_aux=n_aux,
                           gfs_interp=cfg.gfs_interp, w=cfg.width, n_static_learn=cfg.n_static_learn)
     if cfg.model == 'unet':
-        return UNet(p['grid'], p['static'], n_lags=len(cfg.lags), n_aux=n_aux, w=cfg.width,
+        return UNet(p['grid'], p['static'], n_lags=len(cfg.lags) + int(cfg.init_frame), n_aux=n_aux, w=cfg.width,
                     n_static_learn=cfg.n_static_learn, dropout=cfg.dropout)
     raise ValueError(cfg.model)
 

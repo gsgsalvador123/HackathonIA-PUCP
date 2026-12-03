@@ -1,0 +1,81 @@
+# El modelo de downscaling: qué hicimos, qué funcionó y qué no
+
+Bitácora técnica del modelo de RanchaAlerta, del starter (0.428) al ensamble actual. Se actualiza con cada experimento; el detalle número por número está en [experiments.md](../experiments.md).
+
+**Tarea:** pasar del GFS (17×13 celdas de ~27 km, horas t−2…t) a lo que calcularía el WRF (70×35 celdas de 3 km) para RH, T, U y V.
+**Métrica:** `1 − promedio(RMSE_v / D_v)`, con D = RMSE de la climatología en el test. Como es RMSE, el óptimo es la media condicional: un modelo determinista entrenado con MSE es lo correcto. Los generativos (GAN, difusión) dan detalle realista pero empeoran el RMSE.
+
+## 1. Cómo validamos (lo más importante)
+
+- **Corte temporal, nunca aleatorio.** El test (2 jul – 4 ago) es posterior al train (18 feb – 30 jun) y de otra estación. Las horas consecutivas son casi idénticas: un split aleatorio daría un score inflado.
+- **Folds fuera de tiempo con un día de separación:**
+  - **F1 (principal):** validación 16–30 jun, train < 15 jun.
+  - **F2:** validación 1–14 jun.
+  - **F3:** validación 16–31 may.
+- **Todo se calcula solo con el train de cada fold:** normalización, climatología, gradiente térmico y pesos del ensamble.
+- **Métrica oficial en la validación**, solo en las horas evaluadas (00, 03, …, 21 UTC).
+- **Regla de decisión:** un cambio se acepta si sube F1 ≥ 0.003 y no baja el promedio F1–F3. Lo menor a 0.003 es ruido; por eso casi siempre se comparan medias de 2–10 semillas, porque una sola semilla de U-Net varía ±0.004.
+- **El leaderboard público solo confirma.** Es ~30 % del test; elegir por sus décimas sobreajusta. La relación observada es **LB ≈ F1 + 0.0135** cuando el modelo final se reentrena con el 100 % del train, porque las últimas semanas de junio, las más parecidas al test, entran recién en ese reentrenamiento.
+- **Validación adversarial:** un clasificador distingue el GFS de train y de test con AUC 0.99, incluso contra junio solo (0.988). El cambio de estación es fuerte, sobre todo en la T y la RH de la costa. Eso explica por qué ganaron las técnicas robustas a ese cambio.
+
+## 2. El camino del score
+
+| Paso | Qué cambió | F1 | LB público |
+|---|---|---|---|
+| Starter | CNN chica, anomalía sobre la climatología, 1 semilla | 0.436 | **0.428** |
+| + features | relieve completo (dz, pendiente, orientación, TPI), climatología y base física como entradas | 0.443 | – |
+| + recencia | se muestrean más las horas recientes (τ = 45 días) | 0.446 | – |
+| + 10 semillas, 100 % del train | promedio de 10 redes reentrenadas con todo | 0.466 | **0.479** |
+| + t+1 | la hora siguiente del GFS como entrada | 0.469 | – |
+| + U-Net y ensamble por variable | U-Net residual de 3 niveles; hill climbing con pesos distintos para RH, T, U y V | 0.480 | **0.491** |
+| + miembro de base física | una red que predice la corrección sobre el GFS interpolado y ajustado por altura | 0.483 | **0.495** |
+| + U-Net de base física | el mismo objetivo en la U-Net (+0.016 individual) | 0.491 | **0.504** |
+| + U-Net con pérdida = métrica | U-Net de base física entrenada directamente con la métrica | 0.493 | **0.507** |
+
+## 3. Técnicas que funcionaron
+
+1. **Ensamble de semillas.** Fue lo más rentable al inicio. Con la red del starter: 1 semilla 0.447, 3 semillas 0.461, 10 semillas 0.466. Las redes varían mucho entre semillas y promediarlas reduce la varianza sin sesgo.
+2. **Reentrenar con el 100 % del train.** En el LB sumó ~+0.014 sobre lo que anticipaba F1, porque incorpora la segunda quincena de junio, lo más parecido a julio.
+3. **Muestreo por recencia (τ = 45 días).** +0.003 en F1 y +0.002 en el promedio F1–F3. Con τ = 20 se pierde demasiada data; con 90 no hace diferencia.
+4. **Objetivo = corrección sobre una base física.** Fue el mayor salto. La base es el GFS interpolado a 3 km con la T corregida por altura (γ ajustado: 3.4 K/km) y la RH ajustada por Clausius–Clapeyron. La red aprende lo que falta. Funciona mejor que predecir la anomalía sobre la climatología de feb–jun porque no arrastra la estación del train. En la U-Net subió de 0.449 a 0.465 y la T bajó de 1.02 a 0.95 K.
+5. **U-Net residual de doble rama.** Una rama gruesa sobre todo el GFS (ve la costa y la Amazonía) y una rama fina con el relieve y las features. Tiene 3 niveles, GroupNorm, dropout 0.1, weight decay 0.05, EMA de pesos 0.999 y AMP. Es el mejor modelo para la humedad.
+6. **Ensamble con pesos por variable (hill climbing).** La métrica promedia por variable y cada familia gana en algo distinto: las redes ligeras en T y las U-Net en RH y viento.
+7. **Pérdida = la métrica.** No mejoró las U-Net de climatología, pero sí la de base física (UBm, mejor T individual: 0.92 K). Aporta diversidad.
+
+## 4. Técnicas que no funcionaron (y por qué)
+
+| Técnica | Resultado | Por qué creemos que falló |
+|---|---|---|
+| Más contexto temporal (t−4…t, t−6…t+6) | −0.001 a −0.007 | Más canales que ruido útil; el viento a 10 m del WRF es caótico |
+| Climatología de los últimos 30/45 días | −0.003 a −0.006 | Muy pocos datos por hora y píxel |
+| Ruido gaussiano en la entrada | −0.006 | Las entradas ya son suaves |
+| U-Net más angosta (w32) | −0.006 | Le falta capacidad para el relieve |
+| Pérdidas MSE física ponderada | −0.007 | Cambia el balance entre variables sin ganar en ninguna |
+| Pseudo-etiquetado del test (E9) | Cada red +0.004, el ensamble +0.0005 | Los alumnos se acercan al profesor, pero no lo superan |
+| Más semillas de U-Net (2 → 4) | 0.0000 | Las U-Net ya promedian bien con EMA |
+| Pérdida ponderada hacia el viento | +0.0016 en el ensamble | Por debajo del ruido |
+| Base MOS (ridge por píxel) como referencia | −0.004 a −0.03 | La red aprende residuos de una regresión ajustada a los mismos datos (stacking optimista). Con ajuste cruzado empeora más |
+| Gradiente térmico por hora / RH sin Clausius–Clapeyron | ±0.001 | La red ya corrige la base; la base exacta no importa |
+| GFS de las 00 UTC como entrada | −0.005 | Ver abajo |
+| Suavizado temporal de la predicción | −0.004 a −0.022 | El ciclo diario tiene cambios bruscos (y el salto artificial de las 00 UTC) |
+| Sesgo medio de F1 corregido | +0.008 en F1, −0.002 en F2 | No es estable entre folds; corregirlo sería sobreajustar |
+
+## 5. Lo que aprendimos de la data
+
+- **Las simulaciones WRF arrancan cada día a las 00 UTC.** A esa hora el error del modelo es mínimo (0.6 en la suma de errores relativos) y crece con cada hora del día (1.9 a las 03 UTC, 2.4 a las 21 UTC): es la deriva de un pronóstico. Agregar el GFS de las 00 UTC no ayudó, porque la deriva es caótica.
+- **Salto artificial de temperatura a las 00 UTC.** En ~20 % de los píxeles el WRF cae ~3 °C solo a esa hora (reinicio). El modelo lo reproduce porque así es el target evaluado. El **producto** interpola esa hora (`pipeline.suavizar_reinicio_wrf`) para no mostrar un artefacto.
+- **Gradiente térmico de la zona: ~3.4 K/km**, no los 6.5 estándar. A las 00 UTC sale −0.4 K/km, otra vez por el reinicio.
+- **El modelo suaviza los extremos de humedad**, como todo modelo con MSE: en feb–mar da la mitad de horas con RH ≥ 90 % que el WRF. El producto adapta el umbral del índice de rancha (85 % + lluvia) y lo documenta.
+
+## 6. Ingeniería y reproducibilidad
+
+- **Semillas fijas** en todo el pipeline. `train/submission_notebook.ipynb` entrena el ensamble con el 100 % del train y genera el `submission.csv` enviado; es código copiado de `src/`, el mismo que se validó.
+- **Pesos en fp16 y submission con esos mismos pesos.** `models/` queda bajo 100 MB, y el producto (`app/modelo.py`) reproduce la submission con diferencia máxima 6e-5 (`app/test_consistencia.py`).
+- **Dos errores que encontramos y corregimos:**
+  - **TF32:** en GPU Ampere/Ada, PyTorch usa TF32 en las convoluciones por defecto, y eso cambiaba las predicciones ~1e-2 frente a la CPU. La inferencia se hace en FP32 exacto.
+  - **Buffers compartidos:** `torch.as_tensor` comparte memoria con numpy, y `load_state_dict` con pesos fp16 pisaba la grilla de interpolación del producto. Ahora se pasan copias.
+
+## 7. Estado actual y siguientes pasos
+
+- **Ensamble actual (LB 0.5067):** 4 familias de redes ligeras (2 con objetivo de climatología y 2 de base física, 10 semillas c/u) y 4 U-Net de base física (MSE y pérdida = métrica). En total 44 redes, ~36 M de parámetros y 78 MB en fp16.
+- **En curso:** U-Net más anchas (w64) y entrenamiento más largo. Las U-Net llegan a su mejor época en la última (40), señal de que les falta entrenamiento. UB64 es el mejor modelo individual (0.467).

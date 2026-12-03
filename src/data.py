@@ -30,15 +30,19 @@ def load():
     )
 
 
-def windows(X, t, lags=(2, 1, 0)):
+def windows(X, t, lags=(2, 1, 0), init=False):
     """Ventanas (n, L, 17, 13, 4) con X en t-lag para cada lag (lag<0 = futuro).
     Si falta una hora, usa la disponible más cercana a t entre esa y t (como el starter,
     que cae a la hora t)."""
     ts = pd.to_datetime(t, format='%Y%m%d%H')
     pos = {k: i for i, k in enumerate(ts)}
+    if init:   # + GFS de las 00 UTC del mismo día (arranque diario de las simulaciones WRF)
+        lags = tuple(lags) + ('init',)
     out = np.empty((len(X), len(lags)) + X.shape[1:], np.float32)
     for i, k in enumerate(ts):
         for j, lag in enumerate(lags):
+            if lag == 'init':
+                lag = k.hour                     # horas desde las 00 UTC del día
             # candidatos de lag hacia t: (2, 1) para lag=2; (-1,) para lag=-1; ninguno para lag=0
             cands = range(lag, 0, -1) if lag > 0 else range(lag, 0, 1)
             idx = None

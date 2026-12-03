@@ -113,3 +113,45 @@ def physical_base(Xt_interp, dz, lapse, rh_cc=True):
 def x_stats(X):
     """Media y desviación por variable del GFS (sobre el train del fold)."""
     return X.mean((0, 1, 2)).astype(np.float32), X.std((0, 1, 2)).astype(np.float32)
+
+
+# ---------------------------------------------------------------------------
+# Base MOS: regresión ridge independiente por píxel (estadística clásica de downscaling)
+# ---------------------------------------------------------------------------
+def mos_features(Wi: np.ndarray, h: np.ndarray, clim_h: np.ndarray | None = None) -> np.ndarray:
+    """Wi: (N, L, 70, 35, 4) GFS de la ventana interpolado a 3 km; h: (N,) hora UTC.
+    Devuelve (N, 2450, K): GFS local de cada lag + armónicos de la hora (+ climatología horaria)."""
+    N = len(Wi)
+    ang = 2 * np.pi * h / 24
+    harm = np.stack([np.sin(ang), np.cos(ang), np.sin(2 * ang), np.cos(2 * ang)], 1).astype(np.float32)
+    f = [Wi.transpose(0, 2, 3, 1, 4).reshape(N, 2450, -1), np.broadcast_to(harm[:, None], (N, 2450, 4))]
+    if clim_h is not None:
+        f.append(clim_h.reshape(N, 2450, 4))
+    return np.concatenate(f, -1).astype(np.float32)
+
+
+def ridge_fit(F: np.ndarray, Y: np.ndarray, lam: float = 1.0, chunk: int = 350):
+    """F: (N, P, K), Y: (N, P, V). Devuelve dict(W (P, K+1, V), mu (P, K), sd (P, K)) en float32."""
+    dev = 'cuda' if torch.cuda.is_available() else 'cpu'
+    P, K, V = F.shape[1], F.shape[2], Y.shape[2]
+    W = np.zeros((P, K + 1, V), np.float32); MU = np.zeros((P, K), np.float32); SD = np.zeros((P, K), np.float32)
+    T = lambda a: torch.as_tensor(np.ascontiguousarray(a), dtype=torch.float64, device=dev)
+    for p0 in range(0, P, chunk):
+        sl = slice(p0, p0 + chunk)
+        f, y = T(F[:, sl]), T(Y[:, sl])
+        mu, sd = f.mean(0), f.std(0) + 1e-6
+        fn = torch.cat([(f - mu) / sd, torch.ones_like(f[..., :1])], -1)
+        A = torch.einsum('npk,npj->pkj', fn, fn) + lam * torch.eye(K + 1, device=dev, dtype=torch.float64)
+        A[:, -1, -1] -= lam                                     # sin penalizar el intercepto
+        W[sl] = torch.linalg.solve(A, torch.einsum('npk,npv->pkv', fn, y)).float().cpu().numpy()
+        MU[sl], SD[sl] = mu.float().cpu().numpy(), sd.float().cpu().numpy()
+    return dict(W=W, mu=MU, sd=SD)
+
+
+def ridge_predict(F: np.ndarray, R: dict, bs: int = 256) -> np.ndarray:
+    """F: (N, P, K) → (N, P, V)."""
+    out = []
+    for s in range(0, len(F), bs):
+        f = (F[s:s + bs] - R['mu']) / R['sd']
+        out.append(np.einsum('npk,pkv->npv', f, R['W'][:, :-1]) + R['W'][:, -1])
+    return np.concatenate(out).astype(np.float32)
