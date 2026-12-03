@@ -72,9 +72,9 @@
    "stats": "stats_E5b.npz",
    "var_weights": [
     0.0,
-    0.333333,
+    0.25,
     0.0,
-    0.166667
+    0.0
    ]
   },
   {
@@ -148,8 +148,8 @@
    "var_weights": [
     0.0,
     0.0,
-    0.0,
-    0.166667
+    0.25,
+    0.25
    ]
   },
   {
@@ -220,10 +220,10 @@
    ],
    "stats": "stats_SB.npz",
    "var_weights": [
-    0.166667,
-    0.333333,
-    0.5,
-    0.166667
+    0.0,
+    0.25,
+    0.25,
+    0.25
    ]
   },
   {
@@ -294,7 +294,7 @@
    ],
    "stats": "stats_S1w128.npz",
    "var_weights": [
-    0.166667,
+    0.25,
     0.0,
     0.0,
     0.0
@@ -362,19 +362,19 @@
    "var_weights": [
     0.5,
     0.0,
-    0.5,
-    0.333333
+    0.25,
+    0.25
    ]
   },
   {
-   "name": "UBd",
+   "name": "UBm",
    "fold": "full",
    "cfg": {
-    "exp": "UBd",
+    "exp": "UBm",
     "model": "unet",
     "width": 48,
     "n_static_learn": 16,
-    "dropout": 0.2,
+    "dropout": 0.1,
     "lags": [
      2,
      1,
@@ -402,7 +402,7 @@
     "recency_tau": 45,
     "pseudo": "",
     "pseudo_w": 0.5,
-    "loss": "mse_norm",
+    "loss": "metric",
     "loss_w": [
      1.0,
      1.0,
@@ -412,7 +412,7 @@
     "epochs": 40,
     "bs": 32,
     "lr": 0.001,
-    "wd": 0.1,
+    "wd": 0.05,
     "sched": "cosine",
     "warmup": 0.05,
     "ema": 0.999,
@@ -421,15 +421,15 @@
     "noise": 0.0
    },
    "weights": [
-    "UBd_s0.pt",
-    "UBd_s1.pt"
+    "UBm_s0.pt",
+    "UBm_s1.pt"
    ],
-   "stats": "stats_UBd.npz",
+   "stats": "stats_UBm.npz",
    "var_weights": [
-    0.166667,
-    0.333333,
-    0.0,
-    0.166667
+    0.25,
+    0.5,
+    0.25,
+    0.25
    ]
   }
  ]
