@@ -17,7 +17,7 @@ import nbformat as nbf
 RAIZ = Path(__file__).resolve().parent.parent
 SRC = RAIZ / 'src'
 MODULOS = ['metric.py', 'data.py', 'features.py', 'config.py', 'losses.py', 'models/starter.py',
-           'models/unet.py', 'train.py', 'final.py']
+           'models/unet.py', 'models/dilnet.py', 'train.py', 'final.py']
 
 
 def limpiar(codigo: str) -> str:

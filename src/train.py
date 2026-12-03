@@ -157,7 +157,8 @@ def build_model(cfg, p):
                     n_static_learn=cfg.n_static_learn, dropout=cfg.dropout)
     if cfg.model == 'dilnet':
         return DilNet(p['grid'], p['static'], n_lags=len(cfg.lags) + int(cfg.init_frame), n_aux=n_aux,
-                      n_vars=6 if cfg.derived else 4, w=cfg.width, n_static_learn=cfg.n_static_learn, dropout=cfg.dropout)
+                      n_vars=6 if cfg.derived else 4, w=cfg.width, n_bloques=cfg.bloques,
+                      n_static_learn=cfg.n_static_learn, dropout=cfg.dropout)
     raise ValueError(cfg.model)
 
 

@@ -10,6 +10,7 @@ class Config:
     width: int = 64
     n_static_learn: int = 8           # canales del mapa estático aprendible
     dropout: float = 0.0
+    bloques: int = 12                 # DilNet: bloques residuales dilatados
     # inputs
     lags: tuple = (2, 1, 0)           # horas del GFS: t-2, t-1, t
     derived: bool = False             # + punto de rocío y velocidad del viento del GFS como entradas
@@ -219,4 +220,10 @@ EXPS.update({
 EXPS.update({
     'TBs': dict(EXPS['TBnc'], aux=('base', 'sol')),          # + geometría solar por celda y hora
     'SBs': dict(EXPS['SBnc'], aux=('base', 'sol')),
+})
+
+EXPS.update({
+    'DBd': dict(EXPS['DB'], bloques=20),          # DilNet más profunda
+    'DBw': dict(EXPS['DB'], width=96),            # DilNet más ancha
+    'DBmse': dict(EXPS['DB'], loss='mse_norm'),   # DilNet con MSE
 })
