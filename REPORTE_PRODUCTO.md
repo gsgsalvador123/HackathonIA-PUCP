@@ -19,8 +19,8 @@ Un **ensamble de redes convolucionales de doble entrada** con pesos por variable
 
 | | |
 |---|---|
-| Arquitectura | Ensamble de 44 redes con pesos por variable: 20 de doble rama con contexto t−2…t+1 (0.14 M c/u), 20 de doble rama anchas (0.5 M c/u) y 4 U-Net residuales (5.7 M c/u). La mitad predice la anomalía sobre la climatología y la otra mitad la corrección sobre una base física (GFS interpolado + corrección de T por altura) |
-| Parámetros / tamaño de los pesos | ≈ 34 M parámetros · 78 MB en fp16 (`models/`) |
+| Arquitectura | Ensamble de 44 redes con pesos por variable: 20 de doble rama con contexto t−2…t+1 (0.14 M c/u), 20 de doble rama anchas (0.5 M c/u) y 4 U-Net residuales (5.7 M c/u). 20 predicen la anomalía sobre la climatología y 24 la corrección sobre una base física (GFS interpolado + corrección de T por altura) |
+| Parámetros / tamaño de los pesos | ≈ 36 M parámetros · 78 MB en fp16 (`models/`) |
 | Score en el leaderboard público | **0.504** (starter: 0.428; una sola arquitectura con 10 semillas: 0.479) |
 | Score en tu validación local | 0.491 en F1, 16–30 jun (starter: 0.436) |
 | Tiempo de inferencia (24 horas de pronóstico) y hardware | ~7 s en la CPU de una laptop (30 h de GFS, incluye el contexto temporal) |
