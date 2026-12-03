@@ -17,6 +17,8 @@
      0,
      -1
     ],
+    "derived": false,
+    "init_frame": false,
     "static_feats": [
      "dem",
      "dz",
@@ -36,6 +38,8 @@
     ],
     "target": "clim",
     "clim_days": 0,
+    "base_cc": true,
+    "base_lapse_h": false,
     "recency_tau": 45,
     "pseudo": "",
     "pseudo_w": 0.5,
@@ -72,158 +76,9 @@
    "stats": "stats_E5b.npz",
    "var_weights": [
     0.0,
-    0.25,
+    0.285714,
     0.0,
-    0.0
-   ]
-  },
-  {
-   "name": "TB",
-   "fold": "full",
-   "cfg": {
-    "exp": "TB",
-    "model": "starter",
-    "width": 64,
-    "n_static_learn": 8,
-    "dropout": 0.0,
-    "lags": [
-     2,
-     1,
-     0,
-     -1
-    ],
-    "static_feats": [
-     "dem",
-     "dz",
-     "slope",
-     "asp_sin",
-     "asp_cos",
-     "tpi3",
-     "tpi5",
-     "tpi15",
-     "lat",
-     "lon"
-    ],
-    "gfs_interp": false,
-    "aux": [
-     "clim",
-     "base"
-    ],
-    "target": "base",
-    "clim_days": 0,
-    "recency_tau": 45,
-    "pseudo": "",
-    "pseudo_w": 0.5,
-    "loss": "mse_norm",
-    "loss_w": [
-     1.0,
-     1.0,
-     1.0,
-     1.0
-    ],
-    "epochs": 25,
-    "bs": 32,
-    "lr": 0.002,
-    "wd": 0.0001,
-    "sched": "onecycle",
-    "warmup": 0.05,
-    "ema": 0.0,
-    "amp": false,
-    "patience": 0,
-    "noise": 0.0
-   },
-   "weights": [
-    "TB_s0.pt",
-    "TB_s1.pt",
-    "TB_s2.pt",
-    "TB_s3.pt",
-    "TB_s4.pt",
-    "TB_s5.pt",
-    "TB_s6.pt",
-    "TB_s7.pt",
-    "TB_s8.pt",
-    "TB_s9.pt"
-   ],
-   "stats": "stats_TB.npz",
-   "var_weights": [
-    0.0,
-    0.0,
-    0.25,
-    0.25
-   ]
-  },
-  {
-   "name": "SB",
-   "fold": "full",
-   "cfg": {
-    "exp": "SB",
-    "model": "starter",
-    "width": 128,
-    "n_static_learn": 8,
-    "dropout": 0.0,
-    "lags": [
-     2,
-     1,
-     0
-    ],
-    "static_feats": [
-     "dem",
-     "dz",
-     "slope",
-     "asp_sin",
-     "asp_cos",
-     "tpi3",
-     "tpi5",
-     "tpi15",
-     "lat",
-     "lon"
-    ],
-    "gfs_interp": false,
-    "aux": [
-     "clim",
-     "base"
-    ],
-    "target": "base",
-    "clim_days": 0,
-    "recency_tau": 45,
-    "pseudo": "",
-    "pseudo_w": 0.5,
-    "loss": "mse_norm",
-    "loss_w": [
-     1.0,
-     1.0,
-     1.0,
-     1.0
-    ],
-    "epochs": 25,
-    "bs": 32,
-    "lr": 0.002,
-    "wd": 0.0001,
-    "sched": "onecycle",
-    "warmup": 0.05,
-    "ema": 0.0,
-    "amp": false,
-    "patience": 0,
-    "noise": 0.0
-   },
-   "weights": [
-    "SB_s0.pt",
-    "SB_s1.pt",
-    "SB_s2.pt",
-    "SB_s3.pt",
-    "SB_s4.pt",
-    "SB_s5.pt",
-    "SB_s6.pt",
-    "SB_s7.pt",
-    "SB_s8.pt",
-    "SB_s9.pt"
-   ],
-   "stats": "stats_SB.npz",
-   "var_weights": [
-    0.0,
-    0.25,
-    0.25,
-    0.25
+    0.166667
    ]
   },
   {
@@ -240,6 +95,8 @@
      1,
      0
     ],
+    "derived": false,
+    "init_frame": false,
     "static_feats": [
      "dem",
      "dz",
@@ -259,6 +116,8 @@
     ],
     "target": "clim",
     "clim_days": 0,
+    "base_cc": true,
+    "base_lapse_h": false,
     "recency_tau": 45,
     "pseudo": "",
     "pseudo_w": 0.5,
@@ -294,17 +153,172 @@
    ],
    "stats": "stats_S1w128.npz",
    "var_weights": [
-    0.25,
+    0.2,
     0.0,
     0.0,
     0.0
    ]
   },
   {
-   "name": "UB",
+   "name": "TBnc",
    "fold": "full",
    "cfg": {
-    "exp": "UB",
+    "exp": "TBnc",
+    "model": "starter",
+    "width": 64,
+    "n_static_learn": 8,
+    "dropout": 0.0,
+    "lags": [
+     2,
+     1,
+     0,
+     -1
+    ],
+    "derived": false,
+    "init_frame": false,
+    "static_feats": [
+     "dem",
+     "dz",
+     "slope",
+     "asp_sin",
+     "asp_cos",
+     "tpi3",
+     "tpi5",
+     "tpi15",
+     "lat",
+     "lon"
+    ],
+    "gfs_interp": false,
+    "aux": [
+     "base"
+    ],
+    "target": "base",
+    "clim_days": 0,
+    "base_cc": true,
+    "base_lapse_h": false,
+    "recency_tau": 45,
+    "pseudo": "",
+    "pseudo_w": 0.5,
+    "loss": "mse_norm",
+    "loss_w": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "epochs": 25,
+    "bs": 32,
+    "lr": 0.002,
+    "wd": 0.0001,
+    "sched": "onecycle",
+    "warmup": 0.05,
+    "ema": 0.0,
+    "amp": false,
+    "patience": 0,
+    "noise": 0.0
+   },
+   "weights": [
+    "TBnc_s0.pt",
+    "TBnc_s1.pt",
+    "TBnc_s2.pt",
+    "TBnc_s3.pt",
+    "TBnc_s4.pt",
+    "TBnc_s5.pt",
+    "TBnc_s6.pt",
+    "TBnc_s7.pt",
+    "TBnc_s8.pt",
+    "TBnc_s9.pt"
+   ],
+   "stats": "stats_TBnc.npz",
+   "var_weights": [
+    0.0,
+    0.142857,
+    0.25,
+    0.166667
+   ]
+  },
+  {
+   "name": "SBnc",
+   "fold": "full",
+   "cfg": {
+    "exp": "SBnc",
+    "model": "starter",
+    "width": 128,
+    "n_static_learn": 8,
+    "dropout": 0.0,
+    "lags": [
+     2,
+     1,
+     0
+    ],
+    "derived": false,
+    "init_frame": false,
+    "static_feats": [
+     "dem",
+     "dz",
+     "slope",
+     "asp_sin",
+     "asp_cos",
+     "tpi3",
+     "tpi5",
+     "tpi15",
+     "lat",
+     "lon"
+    ],
+    "gfs_interp": false,
+    "aux": [
+     "base"
+    ],
+    "target": "base",
+    "clim_days": 0,
+    "base_cc": true,
+    "base_lapse_h": false,
+    "recency_tau": 45,
+    "pseudo": "",
+    "pseudo_w": 0.5,
+    "loss": "mse_norm",
+    "loss_w": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "epochs": 25,
+    "bs": 32,
+    "lr": 0.002,
+    "wd": 0.0001,
+    "sched": "onecycle",
+    "warmup": 0.05,
+    "ema": 0.0,
+    "amp": false,
+    "patience": 0,
+    "noise": 0.0
+   },
+   "weights": [
+    "SBnc_s0.pt",
+    "SBnc_s1.pt",
+    "SBnc_s2.pt",
+    "SBnc_s3.pt",
+    "SBnc_s4.pt",
+    "SBnc_s5.pt",
+    "SBnc_s6.pt",
+    "SBnc_s7.pt",
+    "SBnc_s8.pt",
+    "SBnc_s9.pt"
+   ],
+   "stats": "stats_SBnc.npz",
+   "var_weights": [
+    0.2,
+    0.142857,
+    0.25,
+    0.166667
+   ]
+  },
+  {
+   "name": "UBv",
+   "fold": "full",
+   "cfg": {
+    "exp": "UBv",
     "model": "unet",
     "width": 48,
     "n_static_learn": 16,
@@ -314,6 +328,8 @@
      1,
      0
     ],
+    "derived": false,
+    "init_frame": false,
     "static_feats": [
      "dem",
      "dz",
@@ -333,15 +349,17 @@
     ],
     "target": "base",
     "clim_days": 0,
+    "base_cc": true,
+    "base_lapse_h": false,
     "recency_tau": 0.0,
     "pseudo": "",
     "pseudo_w": 0.5,
     "loss": "mse_norm",
     "loss_w": [
-     1.0,
-     1.0,
-     1.0,
-     1.0
+     0.6,
+     0.6,
+     1.4,
+     1.4
     ],
     "epochs": 40,
     "bs": 32,
@@ -355,24 +373,23 @@
     "noise": 0.0
    },
    "weights": [
-    "UB_s0.pt",
-    "UB_s1.pt"
+    "UBv_s0.pt"
    ],
-   "stats": "stats_UB.npz",
+   "stats": "stats_UBv.npz",
    "var_weights": [
-    0.5,
+    0.0,
     0.0,
     0.25,
-    0.25
+    0.166667
    ]
   },
   {
-   "name": "UBm",
+   "name": "UB64m",
    "fold": "full",
    "cfg": {
-    "exp": "UBm",
+    "exp": "UB64m",
     "model": "unet",
-    "width": 48,
+    "width": 64,
     "n_static_learn": 16,
     "dropout": 0.1,
     "lags": [
@@ -380,6 +397,8 @@
      1,
      0
     ],
+    "derived": false,
+    "init_frame": false,
     "static_feats": [
      "dem",
      "dz",
@@ -399,6 +418,8 @@
     ],
     "target": "base",
     "clim_days": 0,
+    "base_cc": true,
+    "base_lapse_h": false,
     "recency_tau": 45,
     "pseudo": "",
     "pseudo_w": 0.5,
@@ -421,15 +442,83 @@
     "noise": 0.0
    },
    "weights": [
-    "UBm_s0.pt",
-    "UBm_s1.pt"
+    "UB64m_s0.pt"
    ],
-   "stats": "stats_UBm.npz",
+   "stats": "stats_UB64m.npz",
    "var_weights": [
+    0.4,
+    0.142857,
     0.25,
-    0.5,
-    0.25,
-    0.25
+    0.166667
+   ]
+  },
+  {
+   "name": "UB64me60",
+   "fold": "full",
+   "cfg": {
+    "exp": "UB64me60",
+    "model": "unet",
+    "width": 64,
+    "n_static_learn": 16,
+    "dropout": 0.1,
+    "lags": [
+     2,
+     1,
+     0
+    ],
+    "derived": false,
+    "init_frame": false,
+    "static_feats": [
+     "dem",
+     "dz",
+     "slope",
+     "asp_sin",
+     "asp_cos",
+     "tpi3",
+     "tpi5",
+     "tpi15",
+     "lat",
+     "lon"
+    ],
+    "gfs_interp": false,
+    "aux": [
+     "clim",
+     "base"
+    ],
+    "target": "base",
+    "clim_days": 0,
+    "base_cc": true,
+    "base_lapse_h": false,
+    "recency_tau": 45,
+    "pseudo": "",
+    "pseudo_w": 0.5,
+    "loss": "metric",
+    "loss_w": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "epochs": 60,
+    "bs": 32,
+    "lr": 0.001,
+    "wd": 0.05,
+    "sched": "cosine",
+    "warmup": 0.05,
+    "ema": 0.999,
+    "amp": true,
+    "patience": 0,
+    "noise": 0.0
+   },
+   "weights": [
+    "UB64me60_s0.pt"
+   ],
+   "stats": "stats_UB64me60.npz",
+   "var_weights": [
+    0.2,
+    0.285714,
+    0.0,
+    0.166667
    ]
   }
  ]

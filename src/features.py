@@ -155,3 +155,47 @@ def ridge_predict(F: np.ndarray, R: dict, bs: int = 256) -> np.ndarray:
         f = (F[s:s + bs] - R['mu']) / R['sd']
         out.append(np.einsum('npk,pkv->npv', f, R['W'][:, :-1]) + R['W'][:, -1])
     return np.concatenate(out).astype(np.float32)
+
+
+def add_derived(X: np.ndarray) -> np.ndarray:
+    """Variables derivadas del GFS oficial: punto de rocío (°C, Magnus) y velocidad del viento (m/s).
+    El punto de rocío describe el contenido de agua y se conserva mejor con el relieve que la RH."""
+    rh = np.clip(X[..., 0], 1, 100); tc = X[..., 1] - 273.15
+    g = np.log(rh / 100) + 17.62 * tc / (243.12 + tc)
+    td = 243.12 * g / (17.62 - g)
+    ws = np.hypot(X[..., 2], X[..., 3])
+    return np.concatenate([X, td[..., None], ws[..., None]], -1).astype(np.float32)
+
+
+# ---------------------------------------------------------------------------
+# Geometría solar (física, a partir de la fecha y el relieve oficiales)
+# ---------------------------------------------------------------------------
+def solar(t: np.ndarray, static: dict) -> np.ndarray:
+    """(N, 3, 70, 35): cos(cenit) horizontal, iluminación sobre la ladera (pendiente y orientación del DEM)
+    e insolación diaria relativa en el techo de la atmósfera. Fórmulas de NOAA (precisión ~0.1°)."""
+    import pandas as pd
+    ts = pd.to_datetime(np.asarray(t).astype(str), format='%Y%m%d%H')
+    doy = ts.dayofyear.values.astype(np.float64)
+    hora = ts.hour.values.astype(np.float64)
+    g = 2 * np.pi / 365 * (doy - 1 + (hora - 12) / 24)
+    decl = (0.006918 - 0.399912 * np.cos(g) + 0.070257 * np.sin(g) - 0.006758 * np.cos(2 * g)
+            + 0.000907 * np.sin(2 * g) - 0.002697 * np.cos(3 * g) + 0.00148 * np.sin(3 * g))
+    eqt = 229.18 * (0.000075 + 0.001868 * np.cos(g) - 0.032077 * np.sin(g) - 0.014615 * np.cos(2 * g)
+                    - 0.040849 * np.sin(2 * g))                                        # minutos
+    LAT, LON = np.meshgrid(np.radians(static['wrf_lats']), static['wrf_lons'], indexing='ij')
+    tsol = hora[:, None, None] * 60 + eqt[:, None, None] + 4 * LON[None]               # minutos solares
+    ha = np.radians(tsol / 4 - 180)
+    d = decl[:, None, None]
+    cosz = np.sin(LAT) * np.sin(d) + np.cos(LAT) * np.cos(d) * np.cos(ha)
+    sinz = np.sqrt(np.clip(1 - cosz ** 2, 0, 1))
+    az = np.arctan2(np.sin(ha), np.cos(ha) * np.sin(LAT) - np.tan(d) * np.cos(LAT)) + np.pi   # desde el norte
+    f = static_features(static)
+    pend = np.radians(f['slope'])
+    asp = np.arctan2(f['asp_sin'], f['asp_cos'])                                      # hacia donde baja la ladera
+    inc = np.cos(pend) * cosz + np.sin(pend) * sinz * np.cos(az - asp)
+    dia = cosz > 0
+    hs = np.arccos(np.clip(-np.tan(LAT) * np.tan(d), -1, 1))                           # ángulo horario del ocaso
+    q = (hs * np.sin(LAT) * np.sin(d) + np.cos(LAT) * np.cos(d) * np.sin(hs)) / np.pi  # insolación diaria / S0
+    out = np.stack([np.clip(cosz, 0, None), np.where(dia, np.clip(inc, 0, None), 0),
+                    np.broadcast_to(q, cosz.shape) * 3 - 0.9], 1)
+    return out.astype(np.float32)

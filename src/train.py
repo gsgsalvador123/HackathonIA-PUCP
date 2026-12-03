@@ -19,12 +19,13 @@ import torch
 
 from .config import get_config
 from .data import ROOT, fold_masks, load, windows
-from .features import (climatology, fit_lapse, interp_to_wrf, make_grid, mos_features, physical_base,
+from .features import (add_derived, climatology, solar, fit_lapse, interp_to_wrf, make_grid, mos_features, physical_base,
                        ridge_fit, ridge_predict, stack_static, static_features, x_stats)
 from .losses import make_loss
 from .metric import D as D_, eval_mask, hour, official_score, relative_score
 from .models.starter import StarterNet
 from .models.unet import UNet
+from .models.dilnet import DilNet
 
 ART = os.path.join(ROOT, 'artifacts')
 
@@ -122,12 +123,20 @@ def prepare(cfg, fold, d=None):
     def aux_of(t, B):
         parts = []
         for a in cfg.aux:
+            if a == 'sol':                       # geometría solar: ya está en escala ~0-1
+                parts.append(solar(t, st))
+                continue
             src = {'clim': clim_ref[hour(t)], 'base': B}[a]
             parts.append(((src - mu_v) / sd_v).transpose(0, 3, 1, 2))
         return np.concatenate(parts, 1).astype(np.float32) if parts else None
 
-    Wtr = (windows(Xtr, ttr, cfg.lags, cfg.init_frame) - mu_x) / sd_x
-    Wte = (windows(Xte, tte, cfg.lags, cfg.init_frame) - mu_x) / sd_x
+    if cfg.derived:                          # normalización de las 6 variables con el train del fold
+        Xtr_in, Xte_in = add_derived(Xtr), add_derived(Xte)
+        mu_x, sd_x = x_stats(Xtr_in[trn])
+    else:
+        Xtr_in, Xte_in = Xtr, Xte
+    Wtr = (windows(Xtr_in, ttr, cfg.lags, cfg.init_frame) - mu_x) / sd_x
+    Wte = (windows(Xte_in, tte, cfg.lags, cfg.init_frame) - mu_x) / sd_x
     return dict(
         trn=trn, val=val, ttr=ttr, tte=tte, Ytr=Ytr, grid=grid,
         static=stack_static(st, cfg.static_feats), Wtr=Wtr, Wte=Wte, Rtr=Rtr, Rte=Rte,
@@ -138,13 +147,17 @@ def prepare(cfg, fold, d=None):
 
 
 def build_model(cfg, p):
-    n_aux = 0 if p['Atr'] is None else p['Atr'].shape[1]
+    n_aux = 0 if p['Atr'] is None else p['Atr'].shape[1]          # 4 por clim/base, 3 por sol
     if cfg.model == 'starter':
         return StarterNet(p['grid'], p['static'], n_lags=len(cfg.lags) + int(cfg.init_frame), n_aux=n_aux,
-                          gfs_interp=cfg.gfs_interp, w=cfg.width, n_static_learn=cfg.n_static_learn)
+                          n_vars=6 if cfg.derived else 4, gfs_interp=cfg.gfs_interp, w=cfg.width, n_static_learn=cfg.n_static_learn)
     if cfg.model == 'unet':
-        return UNet(p['grid'], p['static'], n_lags=len(cfg.lags) + int(cfg.init_frame), n_aux=n_aux, w=cfg.width,
+        return UNet(p['grid'], p['static'], n_lags=len(cfg.lags) + int(cfg.init_frame), n_aux=n_aux,
+                    n_vars=6 if cfg.derived else 4, w=cfg.width,
                     n_static_learn=cfg.n_static_learn, dropout=cfg.dropout)
+    if cfg.model == 'dilnet':
+        return DilNet(p['grid'], p['static'], n_lags=len(cfg.lags) + int(cfg.init_frame), n_aux=n_aux,
+                      n_vars=6 if cfg.derived else 4, w=cfg.width, n_static_learn=cfg.n_static_learn, dropout=cfg.dropout)
     raise ValueError(cfg.model)
 
 

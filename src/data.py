@@ -62,6 +62,7 @@ FOLDS = {
     'F1': ('20240616', '20240630', ['20240615']),
     'F2': ('20240601', '20240614', ['20240531', '20240615']),
     'F3': ('20240516', '20240531', ['20240515', '20240601']),
+    'G1': ('20240616', '20240630', []),       # train ≤ 31 may (15 días de separación, como el test)
 }
 
 
@@ -76,4 +77,6 @@ def fold_masks(t, fold):
     trn = ~val & ~np.isin(day, gap)
     if fold == 'F1':
         trn &= day < '20240615'
+    if fold == 'G1':                          # imita al test: validación 16-30 días después del fin del train
+        trn &= day <= '20240531'
     return trn, val

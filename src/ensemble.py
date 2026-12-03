@@ -97,3 +97,33 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+def fit_multi(exps, folds, d=None, seeds=None):
+    """Hill climbing con las OOF de varios folds concatenadas (pesos robustos a la distancia temporal)."""
+    from .data import load as _load
+    d = d or _load()
+    Ps, Ys = [], []
+    for fold in folds:
+        _, val = fold_masks(d['ttr'], fold)
+        m = val & eval_mask(d['ttr'])
+        Ys.append(d['Ytr'][m])
+        Ps.append(np.stack([load_avg('oof', e, fold, (seeds or {}).get(e))[0] for e in exps]))
+    P, Y = np.concatenate(Ps, 1), np.concatenate(Ys, 0)
+    W, rm = np.zeros((len(exps), 4)), []
+    for v in range(4):
+        W[:, v], r = hill_climb(P[..., v].reshape(len(exps), -1), Y[..., v].ravel())
+        rm.append(r)
+    return W
+
+
+def score_con_pesos(exps, W, fold, d=None, seeds=None):
+    d = d or load()
+    _, val = fold_masks(d['ttr'], fold)
+    m = val & eval_mask(d['ttr'])
+    Y = d['Ytr'][m]
+    P = np.stack([load_avg('oof', e, fold, (seeds or {}).get(e))[0] for e in exps])
+    Wn = W / W.sum(0, keepdims=True)
+    Pe = (P * Wn[:, None, None, None, :]).sum(0)
+    rm = np.sqrt(((Pe - Y) ** 2).mean((0, 1, 2)))
+    return 1 - (rm / D).mean(), rm

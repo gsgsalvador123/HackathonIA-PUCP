@@ -12,6 +12,7 @@ class Config:
     dropout: float = 0.0
     # inputs
     lags: tuple = (2, 1, 0)           # horas del GFS: t-2, t-1, t
+    derived: bool = False             # + punto de rocío y velocidad del viento del GFS como entradas
     init_frame: bool = False          # + GFS de las 00 UTC del día (condición inicial de la simulación WRF)
     static_feats: tuple = ('dem',)    # features estáticas en la grilla fina
     gfs_interp: bool = False          # GFS de la ventana interpolado a la grilla fina como input
@@ -195,4 +196,27 @@ EXPS.update({
     'UB64e60': dict(EXPS['UB64'], epochs=60),
     'UB64m': dict(EXPS['UBm'], width=64),
     'UB64me60': dict(EXPS['UBm'], width=64, epochs=60),
+})
+
+EXPS.update({
+    'TBd': dict(EXPS['TB'], derived=True),
+    'E5bd': dict(EXPS['E5b'], derived=True),
+})
+EXPS.update({
+    'TBnc': dict(EXPS['TB'], aux=('base',)),          # sin la climatología como entrada (más robusto al cambio de estación)
+    'SBnc': dict(EXPS['SB'], aux=('base',)),
+})
+EXPS.update({
+    'SBt0': dict(EXPS['SB'], recency_tau=0.0), 'SBt20': dict(EXPS['SB'], recency_tau=20),
+    'SBt90': dict(EXPS['SB'], recency_tau=90),
+})
+EXPS.update({'TBns': dict(EXPS['TBnc'], n_static_learn=0)})   # sin mapa estático aprendible (¿memoriza la estación?)
+# Red residual dilatada a resolución completa (diversidad de arquitectura para el ensamble)
+EXPS.update({
+    'DB': dict(EXPS['UBm'], model='dilnet', width=64),             # base física + pérdida = métrica
+    'DBv': dict(EXPS['UBv'], model='dilnet', width=64),
+})
+EXPS.update({
+    'TBs': dict(EXPS['TBnc'], aux=('base', 'sol')),          # + geometría solar por celda y hora
+    'SBs': dict(EXPS['SBnc'], aux=('base', 'sol')),
 })

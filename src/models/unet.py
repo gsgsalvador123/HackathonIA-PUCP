@@ -43,12 +43,12 @@ class Up(nn.Module):
 class UNet(nn.Module):
     PAD = (2, 3, 1, 1)          # (izq, der, arriba, abajo): 70×35 → 72×40
 
-    def __init__(self, grid, static, n_lags=3, n_aux=0, w=48, n_static_learn=16, dropout=0.0,
+    def __init__(self, grid, static, n_lags=3, n_aux=0, n_vars=4, w=48, n_static_learn=16, dropout=0.0,
                  w_coarse=64):
         super().__init__()
         self.register_buffer('grid', torch.as_tensor(grid)[None])
         self.register_buffer('static', torch.as_tensor(static)[None])
-        cin = 4 * n_lags
+        cin = n_vars * n_lags
         self.coarse = nn.Sequential(nn.Conv2d(cin + 2, w_coarse, 3, padding=1), nn.GELU(),
                                     ResBlock(w_coarse, w_coarse), ResBlock(w_coarse, w_coarse))
         self.static_learn = nn.Parameter(torch.zeros(1, n_static_learn, 70, 35))
@@ -64,7 +64,7 @@ class UNet(nn.Module):
 
     def forward(self, x, h, aux=None):
         B, L = x.shape[:2]
-        x = x.permute(0, 1, 4, 2, 3).reshape(B, L * 4, 17, 13)
+        x = x.permute(0, 1, 4, 2, 3).reshape(B, L * x.shape[-1], 17, 13)
         ang = 2 * np.pi * h.float() / 24
         hv = torch.stack([torch.sin(ang), torch.cos(ang)], 1)[..., None, None]
         g = self.grid.expand(B, -1, -1, -1)

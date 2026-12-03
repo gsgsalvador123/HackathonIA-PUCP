@@ -31,6 +31,7 @@ Bitácora técnica del modelo de RanchaAlerta, del starter (0.428) al ensamble a
 | + miembro de base física | una red que predice la corrección sobre el GFS interpolado y ajustado por altura | 0.483 | **0.495** |
 | + U-Net de base física | el mismo objetivo en la U-Net (+0.016 individual) | 0.491 | **0.504** |
 | + U-Net con pérdida = métrica | U-Net de base física entrenada directamente con la métrica | 0.493 | **0.507** |
+| + U-Net anchas y miembros sin climatología | U-Net w64 (MSE y métrica), U-Net orientada al viento, TB/SB sin la climatología como entrada | 0.497 | **0.508** |
 
 ## 3. Técnicas que funcionaron
 
@@ -60,14 +61,31 @@ Bitácora técnica del modelo de RanchaAlerta, del starter (0.428) al ensamble a
 | Suavizado temporal de la predicción | −0.004 a −0.022 | El ciclo diario tiene cambios bruscos (y el salto artificial de las 00 UTC) |
 | Sesgo medio de F1 corregido | +0.008 en F1, −0.002 en F2 | No es estable entre folds; corregirlo sería sobreajustar |
 
-## 5. Lo que aprendimos de la data
+## 5. Validación con distancia temporal (fold G1)
+
+F1 valida solo 1 día después del fin del train, pero el test empieza 2 días después y llega a 35. Creamos **G1** (train ≤ 31 may, validación 16–30 jun, 15 días de separación) para medir cuánto se degrada cada modelo con la distancia temporal.
+
+| Modelo | F1 | G1 | Caída |
+|---|---|---|---|
+| Red ligera, objetivo climatología (E5b) | 0.448 | 0.398 | −0.050 |
+| Red ligera, objetivo base física (SB) | 0.457 | 0.420 | −0.036 |
+| U-Net base física (UB) | 0.464 | 0.419 | −0.046 |
+| U-Net base física, pérdida = métrica (UBm) | 0.465 | 0.426 | −0.039 |
+
+**Lecturas:**
+- La base física es la más robusta. Por eso sus mejoras suben más en el LB que en F1.
+- La recencia τ = 45 es la mejor también en G1.
+- El mapa estático aprendible no memoriza la estación: quitarlo empeora −0.016 en G1.
+- Ajustar los pesos del ensamble con F1 + G1 da el mejor promedio entre ambos.
+
+## 6. Lo que aprendimos de la data
 
 - **Las simulaciones WRF arrancan cada día a las 00 UTC.** A esa hora el error del modelo es mínimo (0.6 en la suma de errores relativos) y crece con cada hora del día (1.9 a las 03 UTC, 2.4 a las 21 UTC): es la deriva de un pronóstico. Agregar el GFS de las 00 UTC no ayudó, porque la deriva es caótica.
 - **Salto artificial de temperatura a las 00 UTC.** En ~20 % de los píxeles el WRF cae ~3 °C solo a esa hora (reinicio). El modelo lo reproduce porque así es el target evaluado. El **producto** interpola esa hora (`pipeline.suavizar_reinicio_wrf`) para no mostrar un artefacto.
 - **Gradiente térmico de la zona: ~3.4 K/km**, no los 6.5 estándar. A las 00 UTC sale −0.4 K/km, otra vez por el reinicio.
 - **El modelo suaviza los extremos de humedad**, como todo modelo con MSE: en feb–mar da la mitad de horas con RH ≥ 90 % que el WRF. El producto adapta el umbral del índice de rancha (85 % + lluvia) y lo documenta.
 
-## 6. Ingeniería y reproducibilidad
+## 7. Ingeniería y reproducibilidad
 
 - **Semillas fijas** en todo el pipeline. `train/submission_notebook.ipynb` entrena el ensamble con el 100 % del train y genera el `submission.csv` enviado; es código copiado de `src/`, el mismo que se validó.
 - **Pesos en fp16 y submission con esos mismos pesos.** `models/` queda bajo 100 MB, y el producto (`app/modelo.py`) reproduce la submission con diferencia máxima 6e-5 (`app/test_consistencia.py`).
@@ -75,7 +93,7 @@ Bitácora técnica del modelo de RanchaAlerta, del starter (0.428) al ensamble a
   - **TF32:** en GPU Ampere/Ada, PyTorch usa TF32 en las convoluciones por defecto, y eso cambiaba las predicciones ~1e-2 frente a la CPU. La inferencia se hace en FP32 exacto.
   - **Buffers compartidos:** `torch.as_tensor` comparte memoria con numpy, y `load_state_dict` con pesos fp16 pisaba la grilla de interpolación del producto. Ahora se pasan copias.
 
-## 7. Estado actual y siguientes pasos
+## 8. Estado actual y siguientes pasos
 
-- **Ensamble actual (LB 0.5067):** 4 familias de redes ligeras (2 con objetivo de climatología y 2 de base física, 10 semillas c/u) y 4 U-Net de base física (MSE y pérdida = métrica). En total 44 redes, ~36 M de parámetros y 78 MB en fp16.
-- **En curso:** U-Net más anchas (w64) y entrenamiento más largo. Las U-Net llegan a su mejor época en la última (40), señal de que les falta entrenamiento. UB64 es el mejor modelo individual (0.467).
+- **Ensamble actual (LB 0.5078):** 4 familias de redes ligeras (E5b, S1w128, TBnc y SBnc, 10 semillas c/u) y 3 U-Net de base física (orientada al viento y dos anchas con la pérdida de la métrica). En total 43 redes y 84 MB en fp16. El mejor ensamble sin límite de tamaño da 0.498 en F1, pero pesa ~242 MB.
+- **En curso:** geometría solar como entrada (iluminación de cada ladera por hora y estación, que explica parte del cambio de estación) y una arquitectura residual dilatada (DilNet) para diversificar el ensamble.
