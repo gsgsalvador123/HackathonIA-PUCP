@@ -161,3 +161,7 @@ EXPS.update({
     'SB': dict(EXPS['S1w128'], target='base'),        # starter ancho con base física
 })
 EXPS.update({'UBm': dict(EXPS['E3b'], target='base')})     # U-Net con pérdida = métrica + base física
+EXPS.update({
+    'TBm': dict(EXPS['TB'], loss='metric'),
+    'SBm': dict(EXPS['SB'], loss='metric'),
+})

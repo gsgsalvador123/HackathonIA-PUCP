@@ -48,6 +48,7 @@
 | UB (4s) | 2 semillas más de UB | 0.4640 (s2, s3) | – | – | 40 | – | – | ensamble con UB×4: 0.4911–0.4912, sin cambio |
 | **UBm** | U-Net E3b (pérdida = métrica) con objetivo = base física | **0.4647** (2s) | – | 8.79 / 0.923 / 1.627 / 1.546 | 40 | – | – | mejor T individual (0.92) |
 | **ENS-final4** | E5b, TB, SB, S1w128 (10s c/u), UB, UBm (2s c/u) | **0.4931** | – | 8.40 / 0.856 / 1.540 / 1.476 | – | – | **0.50670** | UBm reemplaza a UBd (mismo tamaño). **Ensamble actual de models/ y del producto** |
+| TBm / SBm | TB / SB con pérdida = la métrica | 0.4555 / 0.4625 (3s) | – | – | 21–24 | – | – | +0.008 / +0.006 por modelo, pero el ensamble solo sube a 0.4937 (+0.0006): no se adopta |
 | ENS-u4 | ENS-final con 4 semillas por U-Net (s2, s3 nuevas) | 0.4797 | – | 8.55 / 0.907 / 1.579 / 1.493 | – | – | – | las semillas nuevas salieron ~0.006 peores (azar: E5b s0 se reproduce exacto, 0.4465). Más semillas de U-Net no ayudan |
 | P1 / P2 (E9) | E5b + pseudo-etiquetas del val (profesor = promedio simple de los 5 miembros), peso 0.5 / 1.0 | 0.4564 / 0.4592 (3s) | – | P2: 8.97 / 0.954 / 1.636 / 1.537 | 22 | – | – | sube cada modelo (3s: 0.4631 → 0.4673) pero profesor + alumno = 0.4733 vs. profesor 0.4728: **no mejora el ensamble, no se adopta** |
 | ENS-a | hill climbing por variable en F1: B3, S1r45 (3s), E1b, E2r1, E2r0 | **0.4733** | – | 8.76 / 0.930 / 1.593 / 1.496 | – | – | – | T sale de los modelos tipo starter, RH de la U-Net. Pesos ajustados en F1 (algo optimista) |
