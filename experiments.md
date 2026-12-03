@@ -40,6 +40,11 @@
 | TB | E5b con objetivo = residuo sobre la base física (E4b) | 0.4476 (3s) | – | 9.31 / 0.991 / 1.643 / 1.562 | 16–24 | – | – | mismo score individual pero perfil distinto: aporta diversidad |
 | E2r60 | E2r1 con 60 épocas | 0.4497 (2s) | – | – | 42 | – | – | igual que 40 ép |
 | **ENS-final2** | ENS-final + TB (10s) | **0.4830** | – | 8.51 / 0.893 / 1.571 / 1.489 | – | – | **0.49500** | +0.0028 en F1 y +0.004 en LB: la base física generaliza mejor al cambio de estación. models/ = 90 MB |
+| SB | S1w128 con objetivo = base física | 0.4566 (4s) | – | 9.13 / 0.953 / 1.625 / 1.556 | 17–24 | – | – | +0.008 vs. S1w128 |
+| **UB** | U-Net E2r1 con objetivo = base física | **0.4648** (2s) | – | 8.72 / 0.946 / 1.611 / 1.540 | 40 | – | – | **+0.0155 vs. E2r1**: mejor modelo individual. T baja de 1.02 a 0.95 |
+| UBd | U-Net U1d2 con objetivo = base física | 0.4557 (2s) | – | 8.87 / 0.953 / 1.658 / 1.560 | 40 | – | – | +0.010 vs. U1d2 |
+| ENS-base | ENS-final2 + SB + UB + UBd | 0.4917 | – | 8.36 / 0.865 / 1.545 / 1.478 | – | – | – | +0.0087; supera el límite de 100 MB |
+| **ENS-final3** | E5b, TB, SB, S1w128 (10s c/u), UB, UBd (2s c/u) | **0.4911** | – | – | – | – | **0.50436** | 80.6 MB. Casi igual que ENS-base con menos U-Net |
 | ENS-u4 | ENS-final con 4 semillas por U-Net (s2, s3 nuevas) | 0.4797 | – | 8.55 / 0.907 / 1.579 / 1.493 | – | – | – | las semillas nuevas salieron ~0.006 peores (azar: E5b s0 se reproduce exacto, 0.4465). Más semillas de U-Net no ayudan |
 | P1 / P2 (E9) | E5b + pseudo-etiquetas del val (profesor = promedio simple de los 5 miembros), peso 0.5 / 1.0 | 0.4564 / 0.4592 (3s) | – | P2: 8.97 / 0.954 / 1.636 / 1.537 | 22 | – | – | sube cada modelo (3s: 0.4631 → 0.4673) pero profesor + alumno = 0.4733 vs. profesor 0.4728: **no mejora el ensamble, no se adopta** |
 | ENS-a | hill climbing por variable en F1: B3, S1r45 (3s), E1b, E2r1, E2r0 | **0.4733** | – | 8.76 / 0.930 / 1.593 / 1.496 | – | – | – | T sale de los modelos tipo starter, RH de la U-Net. Pesos ajustados en F1 (algo optimista) |

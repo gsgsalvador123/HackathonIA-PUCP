@@ -72,281 +72,9 @@
    "stats": "stats_E5b.npz",
    "var_weights": [
     0.0,
-    0.666667,
-    0.0,
-    0.0
-   ]
-  },
-  {
-   "name": "S1w128",
-   "fold": "full",
-   "cfg": {
-    "exp": "S1w128",
-    "model": "starter",
-    "width": 128,
-    "n_static_learn": 8,
-    "dropout": 0.0,
-    "lags": [
-     2,
-     1,
-     0
-    ],
-    "static_feats": [
-     "dem",
-     "dz",
-     "slope",
-     "asp_sin",
-     "asp_cos",
-     "tpi3",
-     "tpi5",
-     "tpi15",
-     "lat",
-     "lon"
-    ],
-    "gfs_interp": false,
-    "aux": [
-     "clim",
-     "base"
-    ],
-    "target": "clim",
-    "clim_days": 0,
-    "recency_tau": 45,
-    "pseudo": "",
-    "pseudo_w": 0.5,
-    "loss": "mse_norm",
-    "loss_w": [
-     1.0,
-     1.0,
-     1.0,
-     1.0
-    ],
-    "epochs": 25,
-    "bs": 32,
-    "lr": 0.002,
-    "wd": 0.0001,
-    "sched": "onecycle",
-    "warmup": 0.05,
-    "ema": 0.0,
-    "amp": false,
-    "patience": 0,
-    "noise": 0.0
-   },
-   "weights": [
-    "S1w128_s0.pt",
-    "S1w128_s1.pt",
-    "S1w128_s2.pt",
-    "S1w128_s3.pt",
-    "S1w128_s4.pt",
-    "S1w128_s5.pt",
-    "S1w128_s6.pt",
-    "S1w128_s7.pt",
-    "S1w128_s8.pt",
-    "S1w128_s9.pt"
-   ],
-   "stats": "stats_S1w128.npz",
-   "var_weights": [
-    0.25,
-    0.0,
     0.333333,
-    0.2
-   ]
-  },
-  {
-   "name": "E2r1",
-   "fold": "full",
-   "cfg": {
-    "exp": "E2r1",
-    "model": "unet",
-    "width": 48,
-    "n_static_learn": 16,
-    "dropout": 0.1,
-    "lags": [
-     2,
-     1,
-     0
-    ],
-    "static_feats": [
-     "dem",
-     "dz",
-     "slope",
-     "asp_sin",
-     "asp_cos",
-     "tpi3",
-     "tpi5",
-     "tpi15",
-     "lat",
-     "lon"
-    ],
-    "gfs_interp": false,
-    "aux": [
-     "clim",
-     "base"
-    ],
-    "target": "clim",
-    "clim_days": 0,
-    "recency_tau": 0.0,
-    "pseudo": "",
-    "pseudo_w": 0.5,
-    "loss": "mse_norm",
-    "loss_w": [
-     1.0,
-     1.0,
-     1.0,
-     1.0
-    ],
-    "epochs": 40,
-    "bs": 32,
-    "lr": 0.001,
-    "wd": 0.05,
-    "sched": "cosine",
-    "warmup": 0.05,
-    "ema": 0.999,
-    "amp": true,
-    "patience": 0,
-    "noise": 0.0
-   },
-   "weights": [
-    "E2r1_s0.pt",
-    "E2r1_s1.pt"
-   ],
-   "stats": "stats_E2r1.npz",
-   "var_weights": [
     0.0,
-    0.0,
-    0.333333,
-    0.2
-   ]
-  },
-  {
-   "name": "U1d2",
-   "fold": "full",
-   "cfg": {
-    "exp": "U1d2",
-    "model": "unet",
-    "width": 48,
-    "n_static_learn": 16,
-    "dropout": 0.2,
-    "lags": [
-     2,
-     1,
-     0
-    ],
-    "static_feats": [
-     "dem",
-     "dz",
-     "slope",
-     "asp_sin",
-     "asp_cos",
-     "tpi3",
-     "tpi5",
-     "tpi15",
-     "lat",
-     "lon"
-    ],
-    "gfs_interp": false,
-    "aux": [
-     "clim",
-     "base"
-    ],
-    "target": "clim",
-    "clim_days": 0,
-    "recency_tau": 45,
-    "pseudo": "",
-    "pseudo_w": 0.5,
-    "loss": "mse_norm",
-    "loss_w": [
-     1.0,
-     1.0,
-     1.0,
-     1.0
-    ],
-    "epochs": 40,
-    "bs": 32,
-    "lr": 0.001,
-    "wd": 0.1,
-    "sched": "cosine",
-    "warmup": 0.05,
-    "ema": 0.999,
-    "amp": true,
-    "patience": 0,
-    "noise": 0.0
-   },
-   "weights": [
-    "U1d2_s0.pt",
-    "U1d2_s1.pt"
-   ],
-   "stats": "stats_U1d2.npz",
-   "var_weights": [
-    0.5,
-    0.0,
-    0.0,
-    0.0
-   ]
-  },
-  {
-   "name": "E3b",
-   "fold": "full",
-   "cfg": {
-    "exp": "E3b",
-    "model": "unet",
-    "width": 48,
-    "n_static_learn": 16,
-    "dropout": 0.1,
-    "lags": [
-     2,
-     1,
-     0
-    ],
-    "static_feats": [
-     "dem",
-     "dz",
-     "slope",
-     "asp_sin",
-     "asp_cos",
-     "tpi3",
-     "tpi5",
-     "tpi15",
-     "lat",
-     "lon"
-    ],
-    "gfs_interp": false,
-    "aux": [
-     "clim",
-     "base"
-    ],
-    "target": "clim",
-    "clim_days": 0,
-    "recency_tau": 45,
-    "pseudo": "",
-    "pseudo_w": 0.5,
-    "loss": "metric",
-    "loss_w": [
-     1.0,
-     1.0,
-     1.0,
-     1.0
-    ],
-    "epochs": 40,
-    "bs": 32,
-    "lr": 0.001,
-    "wd": 0.05,
-    "sched": "cosine",
-    "warmup": 0.05,
-    "ema": 0.999,
-    "amp": true,
-    "patience": 0,
-    "noise": 0.0
-   },
-   "weights": [
-    "E3b_s0.pt",
-    "E3b_s1.pt"
-   ],
-   "stats": "stats_E3b.npz",
-   "var_weights": [
-    0.25,
-    0.0,
-    0.0,
-    0.2
+    0.166667
    ]
   },
   {
@@ -419,9 +147,289 @@
    "stats": "stats_TB.npz",
    "var_weights": [
     0.0,
+    0.0,
+    0.0,
+    0.166667
+   ]
+  },
+  {
+   "name": "SB",
+   "fold": "full",
+   "cfg": {
+    "exp": "SB",
+    "model": "starter",
+    "width": 128,
+    "n_static_learn": 8,
+    "dropout": 0.0,
+    "lags": [
+     2,
+     1,
+     0
+    ],
+    "static_feats": [
+     "dem",
+     "dz",
+     "slope",
+     "asp_sin",
+     "asp_cos",
+     "tpi3",
+     "tpi5",
+     "tpi15",
+     "lat",
+     "lon"
+    ],
+    "gfs_interp": false,
+    "aux": [
+     "clim",
+     "base"
+    ],
+    "target": "base",
+    "clim_days": 0,
+    "recency_tau": 45,
+    "pseudo": "",
+    "pseudo_w": 0.5,
+    "loss": "mse_norm",
+    "loss_w": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "epochs": 25,
+    "bs": 32,
+    "lr": 0.002,
+    "wd": 0.0001,
+    "sched": "onecycle",
+    "warmup": 0.05,
+    "ema": 0.0,
+    "amp": false,
+    "patience": 0,
+    "noise": 0.0
+   },
+   "weights": [
+    "SB_s0.pt",
+    "SB_s1.pt",
+    "SB_s2.pt",
+    "SB_s3.pt",
+    "SB_s4.pt",
+    "SB_s5.pt",
+    "SB_s6.pt",
+    "SB_s7.pt",
+    "SB_s8.pt",
+    "SB_s9.pt"
+   ],
+   "stats": "stats_SB.npz",
+   "var_weights": [
+    0.166667,
     0.333333,
+    0.5,
+    0.166667
+   ]
+  },
+  {
+   "name": "S1w128",
+   "fold": "full",
+   "cfg": {
+    "exp": "S1w128",
+    "model": "starter",
+    "width": 128,
+    "n_static_learn": 8,
+    "dropout": 0.0,
+    "lags": [
+     2,
+     1,
+     0
+    ],
+    "static_feats": [
+     "dem",
+     "dz",
+     "slope",
+     "asp_sin",
+     "asp_cos",
+     "tpi3",
+     "tpi5",
+     "tpi15",
+     "lat",
+     "lon"
+    ],
+    "gfs_interp": false,
+    "aux": [
+     "clim",
+     "base"
+    ],
+    "target": "clim",
+    "clim_days": 0,
+    "recency_tau": 45,
+    "pseudo": "",
+    "pseudo_w": 0.5,
+    "loss": "mse_norm",
+    "loss_w": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "epochs": 25,
+    "bs": 32,
+    "lr": 0.002,
+    "wd": 0.0001,
+    "sched": "onecycle",
+    "warmup": 0.05,
+    "ema": 0.0,
+    "amp": false,
+    "patience": 0,
+    "noise": 0.0
+   },
+   "weights": [
+    "S1w128_s0.pt",
+    "S1w128_s1.pt",
+    "S1w128_s2.pt",
+    "S1w128_s3.pt",
+    "S1w128_s4.pt",
+    "S1w128_s5.pt",
+    "S1w128_s6.pt",
+    "S1w128_s7.pt",
+    "S1w128_s8.pt",
+    "S1w128_s9.pt"
+   ],
+   "stats": "stats_S1w128.npz",
+   "var_weights": [
+    0.166667,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "UB",
+   "fold": "full",
+   "cfg": {
+    "exp": "UB",
+    "model": "unet",
+    "width": 48,
+    "n_static_learn": 16,
+    "dropout": 0.1,
+    "lags": [
+     2,
+     1,
+     0
+    ],
+    "static_feats": [
+     "dem",
+     "dz",
+     "slope",
+     "asp_sin",
+     "asp_cos",
+     "tpi3",
+     "tpi5",
+     "tpi15",
+     "lat",
+     "lon"
+    ],
+    "gfs_interp": false,
+    "aux": [
+     "clim",
+     "base"
+    ],
+    "target": "base",
+    "clim_days": 0,
+    "recency_tau": 0.0,
+    "pseudo": "",
+    "pseudo_w": 0.5,
+    "loss": "mse_norm",
+    "loss_w": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "epochs": 40,
+    "bs": 32,
+    "lr": 0.001,
+    "wd": 0.05,
+    "sched": "cosine",
+    "warmup": 0.05,
+    "ema": 0.999,
+    "amp": true,
+    "patience": 0,
+    "noise": 0.0
+   },
+   "weights": [
+    "UB_s0.pt",
+    "UB_s1.pt"
+   ],
+   "stats": "stats_UB.npz",
+   "var_weights": [
+    0.5,
+    0.0,
+    0.5,
+    0.333333
+   ]
+  },
+  {
+   "name": "UBd",
+   "fold": "full",
+   "cfg": {
+    "exp": "UBd",
+    "model": "unet",
+    "width": 48,
+    "n_static_learn": 16,
+    "dropout": 0.2,
+    "lags": [
+     2,
+     1,
+     0
+    ],
+    "static_feats": [
+     "dem",
+     "dz",
+     "slope",
+     "asp_sin",
+     "asp_cos",
+     "tpi3",
+     "tpi5",
+     "tpi15",
+     "lat",
+     "lon"
+    ],
+    "gfs_interp": false,
+    "aux": [
+     "clim",
+     "base"
+    ],
+    "target": "base",
+    "clim_days": 0,
+    "recency_tau": 45,
+    "pseudo": "",
+    "pseudo_w": 0.5,
+    "loss": "mse_norm",
+    "loss_w": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "epochs": 40,
+    "bs": 32,
+    "lr": 0.001,
+    "wd": 0.1,
+    "sched": "cosine",
+    "warmup": 0.05,
+    "ema": 0.999,
+    "amp": true,
+    "patience": 0,
+    "noise": 0.0
+   },
+   "weights": [
+    "UBd_s0.pt",
+    "UBd_s1.pt"
+   ],
+   "stats": "stats_UBd.npz",
+   "var_weights": [
+    0.166667,
     0.333333,
-    0.4
+    0.0,
+    0.166667
    ]
   }
  ]
