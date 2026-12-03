@@ -424,6 +424,49 @@ async def webhook_whatsapp(request: Request, db: Session = Depends(get_db)):
     return Response('<Response></Response>', media_type='application/xml')
 
 
+@app.get('/api/webhook/meta')
+def webhook_meta_verificar(request: Request):
+    """Verificación del webhook al configurarlo en Meta (hub.mode, hub.verify_token, hub.challenge)."""
+    q = request.query_params
+    if (q.get('hub.mode') == 'subscribe' and S.META_WA_VERIFY_TOKEN
+            and hmac_eq(q.get('hub.verify_token', ''), S.META_WA_VERIFY_TOKEN)):
+        return Response(q.get('hub.challenge', ''), media_type='text/plain')
+    raise HTTPException(403, 'Token de verificación inválido')
+
+
+def hmac_eq(a: str, b: str) -> bool:
+    import hmac as _h
+    return _h.compare_digest(a.encode(), b.encode())
+
+
+@app.post('/api/webhook/meta')
+async def webhook_meta(request: Request, db: Session = Depends(get_db)):
+    from .whatsapp_meta import descargar_media, firma_valida, leer_mensajes, vistos
+    cuerpo = await request.body()
+    if not firma_valida(cuerpo, request.headers.get('X-Hub-Signature-256')):
+        raise HTTPException(403, 'Firma inválida')
+    import json as _json
+    try:
+        payload = _json.loads(cuerpo)
+    except ValueError:
+        raise HTTPException(400, 'JSON inválido')
+    for m in leer_mensajes(payload):
+        if not vistos.nuevo(m['id']):
+            continue
+        foto = None
+        if m['media_id']:
+            try:
+                datos, mime = descargar_media(m['media_id'])
+                nombre = f"{secrets.token_hex(12)}.{'png' if 'png' in mime else 'jpg'}"
+                (S.PHOTOS_DIR / nombre).write_bytes(datos)
+                foto = nombre
+            except Exception as e:
+                log.warning('no se pudo descargar la foto: %s', type(e).__name__)
+                foto = 'meta:no-descargada'
+        manejar_mensaje(db, m['telefono'], m['texto'][:500], m['lat'], m['lon'], foto)
+    return {'ok': True}                                  # Meta exige 200 rápido; reintenta si no
+
+
 class SimIn(BaseModel):
     telefono: str = Field(min_length=6, max_length=20)
     texto: str = Field(default='', max_length=500)

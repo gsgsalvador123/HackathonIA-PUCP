@@ -52,7 +52,17 @@ FERNET_KEY = _get('RA_FERNET_KEY', required_in_prod=True)
 PII_HMAC_KEY = _get('RA_PII_HMAC_KEY', required_in_prod=True) or 'dev-only-hmac-key'
 
 # Mensajería
-MESSAGING_PROVIDER = _get('RA_MESSAGING_PROVIDER', 'simulado')      # simulado | twilio | telegram
+MESSAGING_PROVIDER = _get('RA_MESSAGING_PROVIDER', 'simulado')      # simulado | meta | twilio
+# WhatsApp Cloud API (Meta)
+META_WA_TOKEN = _get('META_WA_TOKEN')                     # token de acceso (usuario del sistema, permanente)
+META_WA_PHONE_NUMBER_ID = _get('META_WA_PHONE_NUMBER_ID')
+META_WA_VERIFY_TOKEN = _get('META_WA_VERIFY_TOKEN')       # el que pones al configurar el webhook en Meta
+META_APP_SECRET = _get('META_APP_SECRET')                 # para verificar X-Hub-Signature-256
+META_API_VERSION = _get('META_API_VERSION', 'v21.0')
+META_TEMPLATE_LANG = _get('META_TEMPLATE_LANG', 'es')
+# Plantillas aprobadas en Meta para mensajes fuera de la ventana de 24 h (ver docs/WHATSAPP_META.md)
+META_TEMPLATE_ALERTA = _get('META_TEMPLATE_ALERTA', 'alerta_rancha')
+META_TEMPLATE_VECINAL = _get('META_TEMPLATE_VECINAL', 'alerta_vecinal')
 TWILIO_AUTH_TOKEN = _get('TWILIO_AUTH_TOKEN')
 TWILIO_ACCOUNT_SID = _get('TWILIO_ACCOUNT_SID')
 TWILIO_WHATSAPP_FROM = _get('TWILIO_WHATSAPP_FROM')

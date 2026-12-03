@@ -184,3 +184,34 @@ def test_comparador(cliente):
     a, b = pares
     assert a['parcela']['altitud'] <= b['parcela']['altitud']
     assert {'modelo', 'base'} <= set(a)
+
+
+# ---------------------------------------------------------------------------
+# WhatsApp Cloud API (Meta)
+# ---------------------------------------------------------------------------
+def test_meta_firma_y_mensajes(monkeypatch):
+    import hashlib, hmac, json
+    from api import settings, whatsapp_meta as W
+    monkeypatch.setattr(settings, 'META_APP_SECRET', 'secreto-de-prueba')
+    payload = {'entry': [{'changes': [{'value': {'messages': [
+        {'id': 'wamid.1', 'from': '51987654321', 'type': 'text', 'text': {'body': 'Hola'}},
+        {'id': 'wamid.2', 'from': '51987654321', 'type': 'location', 'location': {'latitude': -9.28, 'longitude': -77.64}},
+        {'id': 'wamid.3', 'from': '51987654321', 'type': 'image', 'image': {'id': 'MEDIA1'}},
+        {'id': 'wamid.4', 'from': '51987654321', 'type': 'sticker', 'sticker': {}},
+    ], 'statuses': [{'id': 'x', 'status': 'read'}]}}]}]}
+    cuerpo = json.dumps(payload).encode()
+    firma = 'sha256=' + hmac.new(b'secreto-de-prueba', cuerpo, hashlib.sha256).hexdigest()
+    assert W.firma_valida(cuerpo, firma) and not W.firma_valida(cuerpo, 'sha256=00') and not W.firma_valida(cuerpo, None)
+    ms = W.leer_mensajes(payload)
+    assert [m['tipo'] for m in ms] == ['text', 'location', 'image']
+    assert ms[0]['telefono'] == '+51987654321' and ms[1]['lat'] == -9.28 and ms[2]['media_id'] == 'MEDIA1'
+    assert W.limpiar_parametro('a\nb\t c      d') == 'a · b ·  c   d'
+
+
+def test_meta_verificacion_webhook(cliente, monkeypatch):
+    from api import settings
+    monkeypatch.setattr(settings, 'META_WA_VERIFY_TOKEN', 'mi-token')
+    ok = cliente.get('/api/webhook/meta', params={'hub.mode': 'subscribe', 'hub.verify_token': 'mi-token', 'hub.challenge': '12345'})
+    assert ok.status_code == 200 and ok.text == '12345'
+    assert cliente.get('/api/webhook/meta', params={'hub.mode': 'subscribe', 'hub.verify_token': 'otro', 'hub.challenge': '1'}).status_code == 403
+    assert cliente.post('/api/webhook/meta', content=b'{}', headers={'X-Hub-Signature-256': 'sha256=00'}).status_code == 403

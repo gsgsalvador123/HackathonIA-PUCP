@@ -51,7 +51,23 @@ class TwilioProvider(MessagingProvider):
         r.raise_for_status()
 
 
+class MetaProvider(MessagingProvider):
+    """WhatsApp Cloud API. Texto libre solo dentro de 24 h desde el último mensaje del agricultor;
+    fuera de esa ventana, plantillas aprobadas (ver whatsapp_meta.py y docs/WHATSAPP_META.md)."""
+    canal = 'whatsapp'
+
+    def enviar(self, telefono, texto):
+        from .whatsapp_meta import enviar_texto
+        enviar_texto(telefono, texto)
+
+    def enviar_plantilla(self, telefono, nombre, params):
+        from .whatsapp_meta import enviar_plantilla
+        enviar_plantilla(telefono, nombre, params)
+
+
 def proveedor() -> MessagingProvider:
+    if S.MESSAGING_PROVIDER == 'meta':
+        return MetaProvider()
     return TwilioProvider() if S.MESSAGING_PROVIDER == 'twilio' else SimuladoProvider()
 
 
@@ -98,6 +114,16 @@ def riesgo_actual(db, parcela_id):
     return db.query(RiesgoParcelaDia).filter_by(corrida_id=c.id, parcela_id=parcela_id).first()
 
 
+def params_alerta(db, ag: Agricultor, r: RiesgoParcelaDia) -> list[str]:
+    """Variables de la plantilla de Meta `alerta_rancha`: fecha, nivel, porqué, ventana."""
+    res = r.resultado
+    c = ultima_corrida(db)
+    fecha = utc_a_lima(c.referencia).strftime('%d/%m') if c else datetime.now(LIMA).strftime('%d/%m')
+    v = res.get('ventana') or []
+    vent = '; '.join(b['texto'] for b in v[:2]) if v else 'sin un buen momento en las próximas 72 h'
+    return [fecha, NIVEL_EMOJI.get(res['rancha']['nivel'], res['rancha']['nivel']), res['porque'], vent]
+
+
 def texto_alerta(db, ag: Agricultor, r: RiesgoParcelaDia) -> str:
     res = r.resultado
     v = res.get('ventana') or []
@@ -137,12 +163,33 @@ def registrar_mensaje(db, ag, direccion, texto, clave=None):
                    plantilla=clave, texto=texto, costo_usd=COSTO_WHATSAPP_USD if direccion == 'out' else 0.0))
 
 
-def enviar(db, ag: Agricultor, telefono: str, texto: str, clave: str | None = None):
-    registrar_mensaje(db, ag, 'out', texto, clave)
+PLANTILLA_META = {'alerta': lambda: S.META_TEMPLATE_ALERTA, 'vecinal': lambda: S.META_TEMPLATE_VECINAL}
+
+
+def en_ventana_24h(db, ag: Agricultor) -> bool:
+    if ag is None:
+        return False
+    m = (db.query(Mensaje).filter_by(agricultor_id=ag.id, direccion='in').order_by(Mensaje.id.desc()).first())
+    if not m:
+        return False
+    t = m.creado if m.creado.tzinfo else m.creado.replace(tzinfo=timezone.utc)
+    return datetime.now(timezone.utc) - t < timedelta(hours=23, minutes=50)
+
+
+def enviar(db, ag: Agricultor, telefono: str, texto: str, clave: str | None = None, params: list | None = None):
+    prov = proveedor()
     try:
-        proveedor().enviar(telefono, texto)
+        if isinstance(prov, MetaProvider) and not en_ventana_24h(db, ag):
+            if clave in PLANTILLA_META and params:
+                prov.enviar_plantilla(telefono, PLANTILLA_META[clave](), params)
+            else:                                # fuera de la ventana solo se permiten plantillas
+                registrar_mensaje(db, ag, 'out', '[no enviado: fuera de la ventana de 24 h] ' + texto, clave)
+                return
+        else:
+            prov.enviar(telefono, texto)
     except Exception as e:                      # no se pierde el registro si el proveedor falla
         log.warning('fallo al enviar: %s', type(e).__name__)
+    registrar_mensaje(db, ag, 'out', texto, clave)
 
 
 # ---------------------------------------------------------------------------
@@ -309,7 +356,8 @@ def enviar_alertas(db, solo_cambios: bool = True) -> int:
                 rp = db.query(RiesgoParcelaDia).filter_by(corrida_id=prev.id, parcela_id=p.id).first()
                 if rp and rp.nivel == r.nivel:
                     continue
-            enviar(db, ag, descifrar(ag.telefono_cifrado), texto_alerta(db, ag, r), 'alerta')
+            enviar(db, ag, descifrar(ag.telefono_cifrado), texto_alerta(db, ag, r), 'alerta',
+                   params=params_alerta(db, ag, r))
             n += 1
     db.commit()
     return n
@@ -348,7 +396,8 @@ def alerta_vecinal(db, reporte: ReporteCampo) -> list[dict]:
             ag = p.agricultor
             if ag.activo:
                 enviar(db, ag, descifrar(ag.telefono_cifrado),
-                       plantilla(db, 'vecinal', ag.idioma, dist=f'{dist:.1f}'), 'vecinal')
+                       plantilla(db, 'vecinal', ag.idioma, dist=f'{dist:.1f}'), 'vecinal',
+                       params=[f'{dist:.1f}'])
             out.append(dict(parcela_id=p.id, distancia_km=round(dist, 2)))
     db.commit()
     return out
