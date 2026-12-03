@@ -1,4 +1,4 @@
-// Cliente de la API. Misma origen (Next reescribe /api → FastAPI); la sesión es una cookie httpOnly.
+// Cliente de la API. Mismo origen (Next reescribe /api → FastAPI); la sesión es una cookie httpOnly.
 
 export type Nivel = 'APLICAR' | 'VIGILAR' | 'NO HACE FALTA';
 
@@ -31,6 +31,23 @@ export interface Meta {
   rangos: Record<string, [number, number]>; dominio: { lat: [number, number]; lon: [number, number] };
 }
 
+export interface Productor {
+  id: number; nombre: string; telefono: string; idioma: string; activo: boolean; consentimiento: string | null;
+  registrado: string; estado_bot: string; parcelas: { id: number; nombre: string; variedad: string; altitud: number }[];
+}
+
+export interface NocheHelada { noche: number; tmin: number; tmin_sin_modelo: number; hora: string; nivel: string }
+export interface Heladas {
+  corrida: number; umbral_alerta: number; umbral_vigilancia: number;
+  noches: { indice: number; etiqueta: string; area_helada_pct: number; area_vigilancia_pct: number; altitud_helada_m: number | null; tmin_dominio: number }[];
+  chacras: (Parcela & { noches: NocheHelada[]; peor: number | null })[];
+}
+
+export interface CorridaHist {
+  id: number; fuente: string; nota: string; estado: string; referencia: string; desde: string; hasta: string; creado: string;
+  niveles: Record<Nivel, number>; niveles_sin_modelo: Record<Nivel, number>; heladas: number;
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
@@ -43,16 +60,21 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
   if (!r.ok) {
     let msg = r.statusText;
-    try { msg = (await r.json()).detail ?? msg; } catch { /* sin cuerpo */ }
+    try {
+      const j = await r.json();
+      msg = typeof j.detail === 'string' ? j.detail : Array.isArray(j.detail) ? 'Revisa los datos del formulario' : msg;
+    } catch { /* sin cuerpo */ }
     if (r.status === 401 && typeof window !== 'undefined' && !path.includes('/auth/')) window.location.href = '/login';
-    throw new ApiError(r.status, typeof msg === 'string' ? msg : 'Error');
+    throw new ApiError(r.status, msg);
   }
   return r.json() as Promise<T>;
 }
 
+const post = <T,>(p: string, body: unknown) => req<T>(p, { method: 'POST', body: JSON.stringify(body) });
+const patch = <T,>(p: string, body: unknown) => req<T>(p, { method: 'PATCH', body: JSON.stringify(body) });
+
 export const api = {
-  login: (email: string, password: string) =>
-    req<{ id: number; nombre: string; rol: string }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  login: (email: string, password: string) => post<{ id: number; nombre: string; rol: string }>('/api/auth/login', { email, password }),
   logout: () => req('/api/auth/logout', { method: 'POST' }),
   me: () => req<{ id: number; nombre: string; email: string; rol: string }>('/api/auth/me'),
   kpis: () => req<Kpis>('/api/kpis'),
@@ -62,24 +84,40 @@ export const api = {
   meta: (id = 0) => req<Meta>(`/api/corridas/${id}/meta`),
   corridas: () => req<{ id: number; fuente: string; desde: string; hasta: string; nota: string; creado: string }[]>('/api/corridas'),
   nuevaCorrida: (modo: string, desde?: string, hasta?: string) =>
-    req<{ id: number | null; nota: string; en_proceso: boolean }>('/api/corridas', { method: 'POST', body: JSON.stringify({ modo, desde, hasta }) }),
+    post<{ id: number | null; nota: string; en_proceso: boolean }>('/api/corridas', { modo, desde, hasta }),
   comparador: () => req<{ pares: { parcela: Parcela; modelo: Resultado; base: Resultado }[] }>('/api/comparador'),
   visitas: () => req<(Parcela & { reportes_pendientes: number; distancia_km: number; prioridad: number })[]>('/api/tecnico/visitas'),
   reportes: () => req<{ id: number; parcela_id: number | null; tipo: string; estado: string; foto: boolean; creado: string }[]>('/api/reportes'),
+  reportesGeo: () => req<GeoJSON.FeatureCollection>('/api/reportes/geo'),
   validar: (id: number, estado: 'confirmado' | 'descartado') =>
-    req<{ ok: boolean; alertas_vecinales: { parcela_id: number; distancia_km: number }[] }>(`/api/reportes/${id}`, { method: 'PATCH', body: JSON.stringify({ estado }) }),
-  enviarAlertas: (todas = false) => req<{ enviadas: number }>(`/api/alertas/enviar?todas=${todas}`, { method: 'POST' }),
+    patch<{ ok: boolean; alertas_vecinales: { parcela_id: number; distancia_km: number }[] }>(`/api/reportes/${id}`, { estado }),
+  enviarAlertas: (todas = false) => post<{ enviadas: number }>(`/api/alertas/enviar?todas=${todas}`, {}),
   simular: (telefono: string, texto: string, extra: { lat?: number; lon?: number; foto?: boolean } = {}) =>
-    req<{ respuestas: string[] }>('/api/simulador/mensaje', { method: 'POST', body: JSON.stringify({ telefono, texto, ...extra }) }),
+    post<{ respuestas: string[] }>('/api/simulador/mensaje', { telefono, texto, ...extra }),
   conversacion: (telefono: string) =>
     req<{ dir: 'in' | 'out'; texto: string; t: string }[]>(`/api/simulador/conversacion?telefono=${encodeURIComponent(telefono)}`),
+  productores: () => req<Productor[]>('/api/agricultores'),
+  crearProductor: (d: { nombre: string; telefono: string; idioma: string; consentimiento: boolean }) => post<Productor>('/api/agricultores', d),
+  editarProductor: (id: number, d: Partial<{ nombre: string; idioma: string; activo: boolean }>) => patch<Productor>(`/api/agricultores/${id}`, d),
+  crearChacra: (d: { agricultor_id: number; nombre: string; lat: number; lon: number; variedad: string; fecha_siembra?: string }) =>
+    post<{ id: number }>('/api/parcelas', d),
+  editarChacra: (id: number, d: Partial<{ nombre: string; lat: number; lon: number; variedad: string }>) => patch(`/api/parcelas/${id}`, d),
+  registrarAplicacion: (id: number, fecha: string) => post(`/api/parcelas/${id}/aplicaciones`, { fecha }),
+  aplicaciones: (id: number) => req<{ fecha: string; fuente: string }[]>(`/api/parcelas/${id}/aplicaciones`),
+  heladas: () => req<Heladas>('/api/heladas'),
+  historial: () => req<CorridaHist[]>('/api/historial'),
+  contornos: () => req<GeoJSON.FeatureCollection>('/api/relieve/contornos'),
 };
 
 export const mapaUrl = (corrida: number, capa: string, hora: number, fuente: 'modelo' | 'base' = 'modelo') =>
-  `/api/corridas/${corrida}/mapa.png?capa=${capa}&hora=${hora}&fuente=${fuente}`;
+  capa.startsWith('helada:')
+    ? `/api/corridas/${corrida}/heladas.png?noche=${capa.split(':')[1]}&fuente=${fuente}`
+    : `/api/corridas/${corrida}/mapa.png?capa=${capa}&hora=${hora}&fuente=${fuente}`;
 
-export const NIVEL_UI: Record<Nivel, { etiqueta: string; color: string; fondo: string; punto: string }> = {
-  APLICAR: { etiqueta: 'Alto · aplicar', color: 'text-orange-800', fondo: 'bg-orange-50 ring-orange-200', punto: '#c2410c' },
-  VIGILAR: { etiqueta: 'Medio · vigilar', color: 'text-amber-800', fondo: 'bg-amber-50 ring-amber-200', punto: '#d97706' },
-  'NO HACE FALTA': { etiqueta: 'Bajo', color: 'text-chacra-800', fondo: 'bg-chacra-50 ring-chacra-200', punto: '#2f855a' },
+export const NIVEL_UI: Record<Nivel, { texto: string; corto: string; color: string; fondo: string; hex: string }> = {
+  APLICAR: { texto: 'Conviene aplicar', corto: 'Aplicar', color: 'text-alto', fondo: 'bg-alto-claro', hex: '#B23A22' },
+  VIGILAR: { texto: 'Vigilar la chacra', corto: 'Vigilar', color: 'text-medio', fondo: 'bg-medio-claro', hex: '#BF8418' },
+  'NO HACE FALTA': { texto: 'No hace falta aplicar', corto: 'Sin riesgo', color: 'text-bajo', fondo: 'bg-bajo-claro', hex: '#4C7A4D' },
 };
+
+export const VARIEDADES: Record<string, string> = { yungay: 'Yungay', canchan: 'Canchán', unica: 'Única', nativa: 'Nativa', otra: 'Otra' };

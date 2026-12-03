@@ -27,6 +27,7 @@ from .pipeline import LIMA, cargar_corrida, ejecutar_corrida, static, utc_a_lima
 from .raster import RANGOS, colorear, esquinas, png_rgba
 from .security import (COOKIE, SecurityMiddleware, crear_token, firma_twilio_valida, ip_cliente, leer_token,
                        normalizar_telefono, verify_password)
+from .deps import Usuario, _parcela_json, _parcelas_visibles, auditar, corrida_o_404, requiere, usuario_actual
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(name)s %(levelname)s %(message)s')
 log = logging.getLogger('ranchaalerta')
@@ -43,32 +44,6 @@ app.add_middleware(CORSMiddleware, allow_origins=S.ALLOWED_ORIGINS, allow_creden
 # ---------------------------------------------------------------------------
 # Autenticación y roles
 # ---------------------------------------------------------------------------
-class Usuario(BaseModel):
-    id: int
-    rol: str
-    inst: int | None
-
-
-def usuario_actual(request: Request) -> Usuario:
-    tok = request.cookies.get(COOKIE)
-    if not tok:
-        raise HTTPException(401, 'No autenticado')
-    p = leer_token(tok)
-    return Usuario(id=int(p['sub']), rol=p['rol'], inst=p.get('inst'))
-
-
-def requiere(*roles):
-    def dep(u: Usuario = Depends(usuario_actual)):
-        if u.rol not in roles:
-            raise HTTPException(403, 'Sin permiso')
-        return u
-    return dep
-
-
-def auditar(db, u: Usuario | None, accion: str, request: Request, **detalle):
-    db.add(Auditoria(usuario_id=u.id if u else None, accion=accion, detalle=detalle, ip=ip_cliente(request)))
-
-
 class LoginIn(BaseModel):
     email: str = Field(max_length=160)
     password: str = Field(min_length=1, max_length=200)
@@ -112,20 +87,6 @@ def me(u: Usuario = Depends(usuario_actual), db: Session = Depends(get_db)):
 # ---------------------------------------------------------------------------
 # Corridas y mapas
 # ---------------------------------------------------------------------------
-def corrida_o_404(db, corrida_id: int | None):
-    c = db.get(Corrida, corrida_id) if corrida_id else ultima_corrida(db)
-    if not c:
-        raise HTTPException(404, 'No hay corridas todavía')
-    return c
-
-
-def _parcelas_visibles(db, u: Usuario):
-    q = db.query(Parcela).join(Agricultor)
-    if u.rol != 'superadmin':
-        q = q.filter(Agricultor.institucion_id == u.inst)
-    return q
-
-
 @app.get('/api/corridas')
 def corridas(u: Usuario = Depends(usuario_actual), db: Session = Depends(get_db)):
     cs = db.query(Corrida).order_by(Corrida.id.desc()).limit(20).all()
@@ -239,18 +200,6 @@ def viento_vectores(cid: int, hora: int = Query(0, ge=0, le=1000), paso: int = Q
 # ---------------------------------------------------------------------------
 # Parcelas, riesgo y comparador
 # ---------------------------------------------------------------------------
-def _parcela_json(p: Parcela, r: RiesgoParcelaDia | None):
-    return dict(id=p.id, nombre=p.nombre, lat=p.lat, lon=p.lon, altitud=round(p.altitud), variedad=p.variedad,
-                clase=p.clase, caserio=p.caserio.nombre if p.caserio else None,
-                distrito=p.caserio.distrito if p.caserio else None,
-                agricultor=(p.agricultor.nombre or f'Productor ···{p.agricultor.telefono_ultimos4}'),
-                idioma=p.agricultor.idioma, activo=p.agricultor.activo,
-                nivel=r.nivel if r else None, acumulado=r.acumulado if r else None,
-                nivel_base=r.resultado_base['rancha']['nivel'] if r else None,
-                ventana=(r.resultado.get('ventana') or [None])[0] if r else None,
-                helada=r.resultado.get('helada') if r else None)
-
-
 @app.get('/api/parcelas')
 def parcelas(corrida: int | None = None, u: Usuario = Depends(usuario_actual), db: Session = Depends(get_db)):
     c = corrida_o_404(db, corrida)
@@ -504,3 +453,7 @@ def caserios(u: Usuario = Depends(usuario_actual), db: Session = Depends(get_db)
 def salud(db: Session = Depends(get_db)):
     c = ultima_corrida(db)
     return {'ok': True, 'ultima_corrida': c.id if c else None}
+
+
+from .gestion import router as _gestion  # noqa: E402  (endpoints de gestión, heladas, reportes e historial)
+app.include_router(_gestion)

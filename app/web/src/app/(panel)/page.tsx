@@ -4,17 +4,17 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, type Kpis, type Meta, type Parcela } from '@/lib/api';
-import { Aviso, Cargando, Kpi, NivelBadge } from '@/components/ui';
+import { api, type Kpis, type Meta, type Nivel, type Parcela } from '@/lib/api';
+import { BarraNiveles, Cargando, NivelTag, Nota, Vacio } from '@/components/ui';
 import Operacion from '@/components/Operacion';
 
-const Mapa = dynamic(() => import('@/components/Mapa'), { ssr: false, loading: () => <Cargando texto="Cargando mapa…" /> });
+const Mapa = dynamic(() => import('@/components/Mapa'), { ssr: false, loading: () => <Cargando texto="Cargando el mapa" /> });
 
 const CAPAS = [
-  { id: 'riesgo', label: 'Riesgo de rancha', leyenda: 'Unidades de riesgo en las próximas 72 h', grad: 'linear-gradient(90deg,#2ea043,#eab308,#ea580c,#b91c1c)', rango: '0 – 14+' },
-  { id: 'T', label: 'Temperatura', leyenda: '°C a 2 m', grad: 'linear-gradient(90deg,#313695,#4575b4,#faf8dc,#f46d43,#a50026)', rango: '−6 – 24 °C' },
-  { id: 'RH', label: 'Humedad', leyenda: '% a 2 m', grad: 'linear-gradient(90deg,#b4783c,#ebe1be,#78bedc,#0840a0)', rango: '20 – 100 %' },
-  { id: 'viento', label: 'Viento', leyenda: 'm/s a 10 m', grad: 'linear-gradient(90deg,#f0f9e8,#7bccc4,#2b8cbe,#081d58)', rango: '0 – 8 m/s' },
+  { id: 'riesgo', label: 'Rancha', leyenda: 'Unidades de riesgo en 72 h', grad: 'linear-gradient(90deg,#2ea043,#eab308,#ea580c,#b91c1c)', rango: ['0', '14+'] },
+  { id: 'T', label: 'Temperatura', leyenda: '°C a 2 m', grad: 'linear-gradient(90deg,#313695,#4575b4,#faf8dc,#f46d43,#a50026)', rango: ['−6', '24'] },
+  { id: 'RH', label: 'Humedad', leyenda: '% a 2 m', grad: 'linear-gradient(90deg,#b4783c,#ebe1be,#78bedc,#0840a0)', rango: ['20', '100'] },
+  { id: 'viento', label: 'Viento', leyenda: 'm/s a 10 m', grad: 'linear-gradient(90deg,#f0f9e8,#7bccc4,#2b8cbe,#081d58)', rango: ['0', '8'] },
 ];
 
 export default function Panel() {
@@ -27,103 +27,97 @@ export default function Panel() {
   const [error, setError] = useState('');
 
   const cargar = useCallback(() => {
-    Promise.all([api.kpis(), api.parcelas(), api.meta()])
-      .then(([k, p, m]) => {
-        setKpis(k); setParcelas(p); setMeta(m);
-        setHora(Math.max(0, m.horas.findIndex((h) => h.utc === m.referencia)));
-      })
-      .catch((e) => setError(e.message));
+    Promise.all([api.kpis(), api.parcelas(), api.meta()]).then(([k, p, m]) => {
+      setKpis(k); setParcelas(p); setMeta(m);
+      setHora(Math.max(0, m.horas.findIndex((h) => h.utc === m.referencia)));
+    }).catch((e) => setError(e.message));
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
 
-  const irA = useCallback((id: number) => router.push(`/parcelas/${id}`), [router]);
-  const capaInfo = CAPAS.find((c) => c.id === capa)!;
-  const refIdx = useMemo(() => meta ? meta.horas.findIndex((h) => h.utc === meta.referencia) : 0, [meta]);
+  const irA = useCallback((id: number) => router.push(`/chacras/${id}`), [router]);
+  const refIdx = useMemo(() => (meta ? meta.horas.findIndex((h) => h.utc === meta.referencia) : 0), [meta]);
+  const cuenta = useMemo(() => {
+    const c: Record<Nivel, number> = { APLICAR: 0, VIGILAR: 0, 'NO HACE FALTA': 0 };
+    parcelas?.forEach((p) => { if (p.nivel) c[p.nivel] += 1; });
+    return c;
+  }, [parcelas]);
 
-  if (error) return <Aviso>{error === 'No hay corridas todavía' ? 'Aún no hay corridas del modelo. Corre la semilla de la demo (make demo).' : error}</Aviso>;
+  if (error) return error === 'No hay corridas todavía'
+    ? <Vacio titulo="Todavía no hay una corrida del modelo">Pide a un coordinador que corra el pronóstico de hoy desde Operación, o carga la demo con <code>python scripts/seed.py</code>.</Vacio>
+    : <Nota>{error}</Nota>;
   if (!kpis || !parcelas || !meta) return <Cargando />;
+  const info = CAPAS.find((c) => c.id === capa)!;
+  const fuente = meta.fuente === 'demo' ? 'episodio de lluvias de fin de enero de 2026 (demo)' : meta.fuente === 'actual' ? 'pronóstico GFS de hoy' : meta.nota;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="etiqueta">Panel institucional</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Riesgo de rancha en tus chacras</h1>
-          <p className="mt-1 text-sm text-stone-500">
-            Corrida del {kpis.corrida?.referencia_lima} (hora de Lima) · {meta.fuente === 'demo' ? 'episodio de demostración (lluvias, fin de enero 2026)' : meta.fuente === 'actual' ? 'pronóstico GFS de hoy' : meta.nota}
+    <div className="grid gap-5 xl:grid-cols-[380px_1fr]">
+      <aside className="space-y-5">
+        <section>
+          <h1>Hoy en tus chacras</h1>
+          <p className="mt-2 text-[17px] leading-relaxed">
+            {cuenta.APLICAR > 0
+              ? <>En <strong className="text-alto">{cuenta.APLICAR} de {parcelas.length}</strong> chacras conviene aplicar y {cuenta.VIGILAR} hay que vigilarlas.</>
+              : cuenta.VIGILAR > 0 ? <>Ninguna chacra necesita aplicar; {cuenta.VIGILAR} hay que vigilarlas.</>
+                : <>El clima no favorece la rancha en ninguna chacra.</>}
           </p>
-        </div>
-        <span className="chip bg-cielo-50 text-cielo-700 ring-cielo-100">Modelo de IA · 3 km sobre GFS 27 km</span>
-      </div>
-
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi titulo="Productores activos" valor={kpis.productores_activos} sub={`${kpis.parcelas} chacras registradas`} />
-        <Kpi titulo="En riesgo alto" valor={`${kpis.pct_riesgo_alto}%`} sub={`${kpis.riesgo_alto} chacras · ${kpis.vigilar} en vigilancia`} acento="#c2410c" />
-        <Kpi titulo="Alertas enviadas" valor={kpis.alertas_enviadas} sub={`${kpis.fumigaciones_reportadas} fumigaciones reportadas`} />
-        <Kpi titulo="Aplicaciones evitadas (estim.)" valor={kpis.fumigaciones_evitadas_estimadas} sub="vs. calendario fijo semanal" acento="#23532e" />
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
-        <section className="tarjeta p-4">
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            {CAPAS.map((c) => (
-              <button key={c.id} onClick={() => setCapa(c.id)}
-                className={`rounded-full px-3 py-1.5 text-sm transition ${capa === c.id ? 'bg-chacra-700 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200'}`}>
-                {c.label}
-              </button>
-            ))}
-          </div>
-          <Mapa meta={meta} capa={capa} hora={hora} parcelas={parcelas} onSelect={irA} />
-          <div className="mt-3 flex flex-wrap items-center gap-4">
-            <div className="min-w-[220px] flex-1">
-              {capa === 'riesgo' ? (
-                <p className="text-sm text-stone-600">Riesgo acumulado en las próximas 72 h desde el {meta.referencia_lima}</p>
-              ) : (
-                <>
-                  <div className="flex justify-between text-xs text-stone-500">
-                    <span>{meta.horas[hora]?.lima} (Lima)</span>
-                    <span>{hora < refIdx ? 'pasado' : hora === refIdx ? 'ahora' : `+${hora - refIdx} h`}</span>
-                  </div>
-                  <input type="range" min={0} max={meta.horas.length - 1} value={hora} onChange={(e) => setHora(+e.target.value)}
-                    className="mt-1 w-full accent-chacra-700" aria-label="Hora del pronóstico" />
-                </>
-              )}
-            </div>
-            <div className="w-56">
-              <div className="h-2 rounded-full" style={{ background: capaInfo.grad }} />
-              <div className="mt-1 flex justify-between text-[11px] text-stone-500"><span>{capaInfo.leyenda}</span><span>{capaInfo.rango}</span></div>
-            </div>
-          </div>
+          <div className="mt-3"><BarraNiveles n={cuenta} /></div>
+          <p className="mt-2 text-[13px] text-puna">Corrida del {kpis.corrida?.referencia_lima} (hora de Lima), {fuente}.</p>
         </section>
-
-        <section className="tarjeta flex max-h-[640px] flex-col">
-          <div className="border-b border-stone-100 p-4">
-            <h2 className="font-semibold">Chacras por prioridad</h2>
-            <p className="text-xs text-stone-500">Ordenadas por nivel y unidades de riesgo acumuladas</p>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-y border-puna-linea py-4">
+          {[['Productores activos', kpis.productores_activos], ['Alertas enviadas', kpis.alertas_enviadas],
+            ['Aplicaciones registradas', kpis.fumigaciones_reportadas], ['Reportes por revisar', kpis.reportes_pendientes]].map(([k, v]) => (
+            <div key={k as string}><dt className="text-[13px] text-puna">{k}</dt><dd className="dato text-[26px] font-semibold leading-none">{v}</dd></div>
+          ))}
+        </dl>
+        <section className="hoja">
+          <div className="flex items-baseline justify-between border-b border-puna-linea px-4 py-3">
+            <h2>Chacras por prioridad</h2>
+            <Link href="/chacras" className="text-sm text-glaciar hover:underline">Ver todas</Link>
           </div>
-          <ul className="divide-y divide-stone-100 overflow-y-auto">
+          <ul className="max-h-[420px] divide-y divide-puna-linea overflow-y-auto">
             {parcelas.map((p) => (
               <li key={p.id}>
-                <Link href={`/parcelas/${p.id}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-stone-50">
+                <Link href={`/chacras/${p.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-white">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{p.nombre}</p>
-                    <p className="truncate text-xs text-stone-500">{p.agricultor} · {p.altitud} m · {p.variedad}</p>
+                    <p className="topo truncate text-[16px]">{p.nombre}</p>
+                    <p className="truncate text-[13px] text-puna">{p.agricultor}, {p.altitud} m</p>
                   </div>
-                  <div className="text-right">
-                    <NivelBadge nivel={p.nivel} peq />
-                    <p className="mt-1 text-[11px] tabular-nums text-stone-400">{p.acumulado ?? 0} unidades</p>
-                  </div>
+                  <div className="text-right"><NivelTag nivel={p.nivel} corto /><p className="dato text-[12px] text-puna">{p.acumulado ?? 0} u.</p></div>
                 </Link>
               </li>
             ))}
           </ul>
         </section>
-      </div>
-      <Operacion alTerminar={cargar} />
-      <Aviso>
-        Índice de riesgo agronómico calculado con el modelo de downscaling (RH, T y viento a 3 km). No es un aviso meteorológico:
-        consulta los avisos oficiales del Senamhi. RanchaAlerta indica el momento de aplicar, nunca productos ni dosis.
-      </Aviso>
+      </aside>
+
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="inline-flex rounded border border-puna-linea bg-papel p-0.5" role="tablist" aria-label="Capa del mapa">
+            {CAPAS.map((c) => (
+              <button key={c.id} role="tab" aria-selected={capa === c.id} onClick={() => setCapa(c.id)}
+                className={`rounded-[3px] px-3 py-1.5 font-rotulo text-[15px] font-medium ${capa === c.id ? 'bg-tinta text-papel' : 'text-puna hover:text-tinta'}`}>
+                {c.label}
+              </button>
+            ))}
+          </div>
+          <div className="w-60">
+            <div className="h-2 rounded-[2px]" style={{ background: info.grad }} />
+            <div className="mt-1 flex justify-between text-[12px] text-puna"><span>{info.rango[0]}</span><span>{info.leyenda}</span><span>{info.rango[1]}</span></div>
+          </div>
+        </div>
+        <Mapa meta={meta} capa={capa} hora={hora} parcelas={parcelas} onSelect={irA} className="h-[calc(100vh-220px)] min-h-[460px]" />
+        {capa === 'riesgo' ? (
+          <p className="text-[13px] text-puna">Unidades de riesgo de rancha acumuladas en las 72 h siguientes al {meta.referencia_lima}, para una variedad susceptible. Las curvas pardas marcan cada 250 m de altitud.</p>
+        ) : (
+          <div className="flex items-center gap-4">
+            <input type="range" min={0} max={meta.horas.length - 1} value={hora} onChange={(e) => setHora(+e.target.value)}
+              className="flex-1 accent-tinta" aria-label="Hora del pronóstico" />
+            <span className="dato w-44 text-right text-[15px]">{meta.horas[hora]?.lima}
+              <span className="ml-2 text-puna">{hora < refIdx ? 'pasado' : hora === refIdx ? 'ahora' : `+${hora - refIdx} h`}</span></span>
+          </div>
+        )}
+        <Operacion alTerminar={cargar} />
+      </section>
     </div>
   );
 }

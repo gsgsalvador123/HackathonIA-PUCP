@@ -4,19 +4,35 @@
 
 :root { color-scheme: light; }
 html, body { height: 100%; }
-body { @apply bg-[#f6f5f0] text-stone-800 antialiased; }
+body { @apply bg-nieve text-tinta antialiased; font-feature-settings: 'tnum' 1; }
+::selection { background: #DCE8EC; }
 
-@layer components {
-  .tarjeta { @apply rounded-2xl bg-white shadow-suave ring-1 ring-stone-900/5; }
-  .etiqueta { @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-500; }
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition
-         focus:outline-none focus-visible:ring-2 focus-visible:ring-chacra-500 focus-visible:ring-offset-2 disabled:opacity-50; }
-  .btn-primario { @apply btn bg-chacra-700 text-white hover:bg-chacra-800; }
-  .btn-sec { @apply btn bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-50; }
-  .chip { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1; }
+@layer base {
+  h1 { @apply font-rotulo text-[28px] font-semibold leading-tight tracking-[-0.005em]; }
+  h2 { @apply font-rotulo text-[19px] font-semibold leading-snug; }
+  :focus-visible { outline: 2px solid #3B6B7D; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 }
 
-/* MapLibre: controles discretos */
-.maplibregl-ctrl-group { @apply rounded-xl shadow-suave ring-1 ring-stone-900/10 !important; }
-.maplibregl-popup-content { @apply rounded-xl p-3 shadow-suave !important; font-family: var(--font-sans); }
-.maplibregl-ctrl-attrib { font-size: 10px; }
+@layer components {
+  /* Hoja: superficie de papel con borde fino, como una lámina sobre la mesa */
+  .hoja { @apply rounded bg-papel border border-puna-linea shadow-hoja; }
+  .topo { @apply font-topo italic; }                     /* topónimos: caseríos y chacras */
+  .dato { @apply font-rotulo tabular-nums; }
+  .suave { @apply text-puna; }
+  .campo { @apply w-full rounded border border-puna-linea bg-white px-3 py-2 text-[15px] text-tinta
+           placeholder:text-puna-clara focus:border-glaciar focus:outline-none focus:ring-2 focus:ring-glaciar/20; }
+  .boton { @apply inline-flex items-center justify-center gap-2 rounded px-3.5 py-2 font-rotulo text-[15px] font-medium
+           transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
+  .boton-tinta { @apply boton bg-tinta text-papel hover:bg-tinta-suave; }
+  .boton-linea { @apply boton border border-puna-linea bg-papel text-tinta hover:border-puna-clara hover:bg-white; }
+  .tabla { @apply w-full border-collapse text-[14px]; }
+  .tabla th { @apply border-b border-puna-linea px-3 py-2 text-left font-rotulo text-[13px] font-medium text-puna; }
+  .tabla td { @apply border-b border-puna-linea/70 px-3 py-2.5 align-top; }
+  .tabla tbody tr:hover { @apply bg-white/70; }
+}
+
+/* MapLibre con la piel de la carta */
+.maplibregl-ctrl-group { border-radius: 5px !important; box-shadow: 0 1px 0 rgba(30,42,39,.08) !important; border: 1px solid #D5DBD6; }
+.maplibregl-ctrl-attrib { font-size: 10px; background: rgba(248,249,247,.85) !important; }
+.maplibregl-popup-content { border-radius: 5px !important; padding: 8px 10px !important; font-family: var(--f-sans); box-shadow: 0 8px 24px -12px rgba(30,42,39,.35) !important; }

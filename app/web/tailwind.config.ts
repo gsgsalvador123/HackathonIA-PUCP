@@ -1,18 +1,29 @@
 import type { Config } from 'tailwindcss';
 
+// Paleta de carta topográfica: nieve y papel, tinta, pardo de curvas de nivel, azul glaciar.
 const config: Config = {
   content: ['./src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
-        // Paleta andina: verde de chacra, tierra, cielo de altura
-        chacra: { 50: '#f0f7f1', 100: '#dcecde', 200: '#b9d9be', 300: '#8bbf94', 400: '#5a9f67', 500: '#3b8249', 600: '#2b6838', 700: '#23532e', 800: '#1d4227', 900: '#163220', 950: '#0b1d12' },
-        tierra: { 50: '#faf6f1', 100: '#f2e9dc', 200: '#e4d1b8', 300: '#d2b28c', 400: '#c0915f', 500: '#b07a45', 600: '#9a6439', 700: '#7d4f31', 800: '#66412d', 900: '#553728' },
-        cielo: { 50: '#eff8ff', 100: '#dbeefe', 400: '#5aa9ec', 500: '#348ddb', 600: '#2470bb', 700: '#1f5a97' },
-        riesgo: { alto: '#c2410c', medio: '#d97706', bajo: '#2f855a' },
+        nieve: '#ECEFEC',
+        papel: '#F8F9F7',
+        tinta: { DEFAULT: '#1E2A27', suave: '#3E4D48' },
+        puna: { DEFAULT: '#6B7A72', clara: '#A7B2AB', linea: '#D5DBD6' },
+        curva: { DEFAULT: '#97683F', clara: '#C9A783' },
+        glaciar: { DEFAULT: '#3B6B7D', claro: '#DCE8EC', oscuro: '#274A57' },
+        alto: { DEFAULT: '#B23A22', claro: '#F6E3DE' },
+        medio: { DEFAULT: '#BF8418', claro: '#F7EDD6' },
+        bajo: { DEFAULT: '#4C7A4D', claro: '#E2ECE0' },
+        helada: { DEFAULT: '#4A3A9C', claro: '#E6E3F4' },
       },
-      fontFamily: { sans: ['var(--font-sans)', 'system-ui', 'sans-serif'] },
-      boxShadow: { suave: '0 1px 2px rgba(16,24,16,.04), 0 4px 16px rgba(16,24,16,.06)' },
+      fontFamily: {
+        sans: ['var(--f-sans)', 'system-ui', 'sans-serif'],
+        rotulo: ['var(--f-rotulo)', 'var(--f-sans)', 'sans-serif'],
+        topo: ['var(--f-topo)', 'Georgia', 'serif'],
+      },
+      borderRadius: { DEFAULT: '5px' },
+      boxShadow: { hoja: '0 1px 0 rgba(30,42,39,.06), 0 8px 24px -12px rgba(30,42,39,.25)' },
     },
   },
   plugins: [],

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
-import { Aviso } from '@/components/ui';
+import { Marca, Nota } from "@/components/ui";
 
 type Msg = { dir: 'in' | 'out'; texto: string; t: string };
 
@@ -10,7 +10,7 @@ type Msg = { dir: 'in' | 'out'; texto: string; t: string };
 function Formato({ texto }: { texto: string }) {
   const partes = texto.split(/(\*[^*\n]+\*|_[^_\n]+_)/g);
   return <>{partes.map((p, i) => p.startsWith('*') && p.endsWith('*') ? <strong key={i}>{p.slice(1, -1)}</strong>
-    : p.startsWith('_') && p.endsWith('_') ? <em key={i} className="text-stone-500">{p.slice(1, -1)}</em> : <span key={i}>{p}</span>)}</>;
+    : p.startsWith('_') && p.endsWith('_') ? <em key={i} className="text-puna">{p.slice(1, -1)}</em> : <span key={i}>{p}</span>)}</>;
 }
 
 const RAPIDOS = ['Hola', '1', '2', 'SI', '4', 'AYUDA', 'BAJA'];
@@ -35,26 +35,25 @@ export default function Simulador() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="etiqueta">Simulador</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Así lo vive el agricultor por WhatsApp</h1>
-        <p className="mt-1 max-w-2xl text-sm text-stone-500">
-          Prueba el registro (idioma, consentimiento, ubicación y variedad), la alerta y los comandos. Usa el mismo motor que el webhook de WhatsApp.
+        <h1>Así lo vive el agricultor por WhatsApp</h1>
+        <p className="mt-1 max-w-2xl text-puna">
+          Prueba el registro (idioma, consentimiento, ubicación y variedad), la alerta y los comandos. Usa el mismo motor que el WhatsApp real.
         </p>
       </div>
       <div className="grid gap-8 lg:grid-cols-[380px_1fr]">
-        <div className="mx-auto w-full max-w-[380px] rounded-[2.5rem] bg-stone-900 p-3 shadow-2xl">
+        <div className="mx-auto w-full max-w-[380px] rounded-[2.5rem] bg-tinta p-3 shadow-2xl">
           <div className="overflow-hidden rounded-[2rem] bg-[#efe7dd]">
             <div className="flex items-center gap-3 bg-[#075e54] px-4 py-3 text-white">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-chacra-200 text-lg">🥔</div>
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-papel"><Marca className="h-6 w-6" /></div>
               <div><p className="text-sm font-semibold">RanchaAlerta</p><p className="text-[11px] text-white/70">cuenta de empresa</p></div>
             </div>
             <div className="h-[480px] space-y-2 overflow-y-auto px-3 py-4">
-              {msgs.length === 0 && <p className="mx-auto mt-10 w-fit rounded-lg bg-white/80 px-3 py-1.5 text-xs text-stone-500">Escribe "Hola" para empezar</p>}
+              {msgs.length === 0 && <p className="mx-auto mt-10 w-fit rounded-lg bg-white/80 px-3 py-1.5 text-xs text-puna">Escribe "Hola" para empezar</p>}
               {msgs.map((m, i) => (
                 <div key={i} className={`flex ${m.dir === 'in' ? 'justify-end' : 'justify-start'}`}>
                   <div className={`max-w-[85%] whitespace-pre-line rounded-xl px-3 py-2 text-[13px] leading-snug shadow-sm ${m.dir === 'in' ? 'rounded-tr-sm bg-[#dcf8c6]' : 'rounded-tl-sm bg-white'}`}>
                     <Formato texto={m.texto} />
-                    <span className="ml-2 align-bottom text-[10px] text-stone-400">{m.t}</span>
+                    <span className="ml-2 align-bottom text-[10px] text-puna">{m.t}</span>
                   </div>
                 </div>
               ))}
@@ -70,27 +69,27 @@ export default function Simulador() {
           </div>
         </div>
         <div className="space-y-4">
-          <div className="tarjeta p-5">
-            <label className="etiqueta" htmlFor="tel">Número del agricultor (prueba)</label>
-            <input id="tel" value={tel} onChange={(e) => setTel(e.target.value)} className="mt-2 w-full rounded-xl border-0 px-3 py-2 ring-1 ring-stone-200 focus:ring-2 focus:ring-chacra-500" />
-            <p className="mt-2 text-xs text-stone-500">Cambia el número para simular otro agricultor. El número se guarda cifrado.</p>
+          <div className="hoja p-5">
+            <label className="font-rotulo font-medium" htmlFor="tel">Número del agricultor (prueba)</label>
+            <input id="tel" value={tel} onChange={(e) => setTel(e.target.value)} className="campo mt-2" />
+            <p className="mt-2 text-xs text-puna">Cambia el número para simular otro agricultor. El número se guarda cifrado.</p>
           </div>
-          <div className="tarjeta p-5">
-            <p className="etiqueta">Respuestas rápidas</p>
+          <div className="hoja p-5">
+            <p className="font-rotulo font-medium">Respuestas rápidas</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              {RAPIDOS.map((r) => <button key={r} onClick={() => enviar(r)} className="btn-sec !py-1.5">{r}</button>)}
+              {RAPIDOS.map((r) => <button key={r} onClick={() => enviar(r)} className="boton-linea !py-1.5">{r}</button>)}
             </div>
-            <p className="etiqueta mt-5">Acciones de WhatsApp</p>
+            <p className="mt-5 font-rotulo font-medium">Acciones de WhatsApp</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button onClick={() => enviar('', { lat: -9.30, lon: -77.63 })} className="btn-sec !py-1.5">📍 Enviar ubicación (Carhuaz)</button>
-              <button onClick={() => enviar('', { lat: -9.66, lon: -77.47 })} className="btn-sec !py-1.5">📍 Ubicación (Olleros)</button>
-              <button onClick={() => enviar('', { foto: true })} className="btn-sec !py-1.5">📷 Enviar foto de hoja</button>
+              <button onClick={() => enviar('', { lat: -9.30, lon: -77.63 })} className="boton-linea !py-1.5">📍 Enviar ubicación (Carhuaz)</button>
+              <button onClick={() => enviar('', { lat: -9.66, lon: -77.47 })} className="boton-linea !py-1.5">📍 Ubicación (Olleros)</button>
+              <button onClick={() => enviar('', { foto: true })} className="boton-linea !py-1.5">📷 Enviar foto de hoja</button>
             </div>
           </div>
-          <Aviso>
+          <Nota>
             En producción este flujo llega por el webhook de WhatsApp (Twilio / WhatsApp Cloud API) con firma verificada.
             Las plantillas en Runasimi se activan solo cuando un hablante nativo las valida; mientras tanto se responde en castellano.
-          </Aviso>
+          </Nota>
         </div>
       </div>
     </div>

@@ -51,15 +51,17 @@ cd app/web && npx next start -p 3000      # en otra terminal
 Abre http://localhost:3000. Los usuarios de la demo quedan en `app/data_runtime/CREDENCIALES_DEMO.txt`. En Windows, `powershell -ExecutionPolicy Bypass -File iniciar.ps1` hace los pasos 3 y abre el navegador.
 
 **Qué probar:**
-1. **Panel:** mapa de riesgo a 3 km, capas de temperatura, humedad y viento por hora, y chacras por prioridad.
-2. **Ficha de una chacra:** porqué en lenguaje simple, unidades de riesgo por día, ventana de aplicación y curvas horarias con y sin modelo.
-3. **Comparador:** GFS 27 km vs. modelo 3 km; dos chacras cercanas con recomendaciones distintas.
-4. **Simulador WhatsApp:** registro (idioma → consentimiento → ubicación → variedad), alerta, `4` pronóstico, `2` + foto.
-5. **Técnico:** confirmar un reporte dispara la alerta vecinal según el viento del modelo.
+1. **Panel:** resumen del día, mapa de riesgo a 3 km con curvas de nivel reales, capas de temperatura, humedad y viento por hora, y chacras por prioridad.
+2. **Chacras:** filtros y búsqueda, CSV de chacras y bitácora de aplicaciones, alta de una chacra haciendo clic en el mapa. En la ficha: porqué, unidades por día, ventana para aplicar, curvas con y sin modelo, registro de aplicaciones y edición.
+3. **Productores:** registro con consentimiento, pausar o reactivar alertas.
+4. **Heladas:** temperatura mínima por noche a 3 km, desde qué altitud hiela y chacras de la más fría a la menos fría.
+5. **Reportes de campo:** mapa de reportes y alertas vecinales, validación de fotos y visitas sugeridas.
+6. **Comparador** y **Historial:** el aporte del modelo frente al pronóstico global, por corrida.
+7. **WhatsApp:** simulador del registro y los comandos (el real se configura con [docs/WHATSAPP_META.md](docs/WHATSAPP_META.md)).
 
 **Pronóstico real de hoy:** con internet, un admin puede crear una corrida con el GFS actual (`POST /api/corridas {"modo":"actual"}`) o con fechas pasadas (`"historico"`).
 
-**Pruebas:** `python -m pytest app/tests -q` (36 pruebas) y `python app/test_consistencia.py`.
+**Pruebas:** `python -m pytest app/tests -q` (38 pruebas) y `python app/test_consistencia.py`.
 
 ## Estructura
 
@@ -87,6 +89,7 @@ Abre http://localhost:3000. Los usuarios de la demo quedan en `app/data_runtime/
 - [Seguridad](docs/SEGURIDAD.md)
 - [Plan de despliegue](docs/DESPLIEGUE.md)
 - [Guion de la demo](docs/GUION_DEMO.md)
+- [WhatsApp real con Meta](docs/WHATSAPP_META.md)
 - [Reporte del producto](REPORTE_PRODUCTO.md)
 
 ## Licencias y uso de datos
