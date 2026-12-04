@@ -61,6 +61,10 @@ Bitácora técnica del modelo de RanchaAlerta, del starter (0.428) al ensamble a
 | Base MOS (ridge por píxel) como referencia | −0.004 a −0.03 | La red aprende residuos de una regresión ajustada a los mismos datos (stacking optimista). Con ajuste cruzado empeora más |
 | Gradiente térmico por hora / RH sin Clausius–Clapeyron | ±0.001 | La red ya corrige la base; la base exacta no importa |
 | GFS de las 00 UTC como entrada | −0.005 | Ver abajo |
+| DilNet: ajuste de lr, batch, dropout, weight decay, épocas | ±0.001 | Ya estaba en el óptimo |
+| DilNet con objetivo de climatología | −0.031 | La anomalía climatológica arrastra la estación del train; la base física no |
+| DilNet: mapas por hora, atención por canal, más profunda o ancha, t+1 | ±0.001 | La arquitectura ya captura esos patrones |
+| Geometría solar como entrada | −0.004 a −0.009 | No se puede validar de forma honesta: los dos folds caen en la insolación mínima del año |
 | Suavizado temporal de la predicción | −0.004 a −0.022 | El ciclo diario tiene cambios bruscos (y el salto artificial de las 00 UTC) |
 | Sesgo medio de F1 corregido | +0.008 en F1, −0.002 en F2 | No es estable entre folds; corregirlo sería sobreajustar |
 
