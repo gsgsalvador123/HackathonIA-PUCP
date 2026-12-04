@@ -250,3 +250,4 @@ EXPS.update({
     'DBb2': dict(EXPS['DB'], base_cc=False),
     'DBbh': dict(EXPS['DB'], base_lapse_h=True),
 })
+EXPS.update({'DBlong': dict(EXPS['DB'], lags=(6, 4, 2, 1, 0, -1, -2))})   # DilNet con más contexto temporal
