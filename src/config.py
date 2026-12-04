@@ -246,3 +246,7 @@ EXPS.update({
     'DBd0': dict(_DB, dropout=0.0), 'DBd2': dict(_DB, dropout=0.2), 'DBwd1': dict(_DB, wd=0.1),
     'DBwd01': dict(_DB, wd=0.01), 'DBe60': dict(_DB, epochs=60), 'DBclim': dict(_DB, target='clim'),
 })
+EXPS.update({
+    'DBb2': dict(EXPS['DB'], base_cc=False),
+    'DBbh': dict(EXPS['DB'], base_lapse_h=True),
+})
