@@ -227,3 +227,4 @@ EXPS.update({
     'DBw': dict(EXPS['DB'], width=96),            # DilNet más ancha
     'DBmse': dict(EXPS['DB'], loss='mse_norm'),   # DilNet con MSE
 })
+EXPS.update({'DBnc': dict(EXPS['DB'], aux=('base',))})     # DilNet sin la climatología como entrada

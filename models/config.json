@@ -11,6 +11,7 @@
     "width": 64,
     "n_static_learn": 8,
     "dropout": 0.0,
+    "bloques": 12,
     "lags": [
      2,
      1,
@@ -76,9 +77,9 @@
    "stats": "stats_E5b.npz",
    "var_weights": [
     0.0,
-    0.285714,
+    0.25,
     0.0,
-    0.166667
+    0.0
    ]
   },
   {
@@ -90,6 +91,7 @@
     "width": 128,
     "n_static_learn": 8,
     "dropout": 0.0,
+    "bloques": 12,
     "lags": [
      2,
      1,
@@ -168,6 +170,7 @@
     "width": 64,
     "n_static_learn": 8,
     "dropout": 0.0,
+    "bloques": 12,
     "lags": [
      2,
      1,
@@ -232,9 +235,9 @@
    "stats": "stats_TBnc.npz",
    "var_weights": [
     0.0,
-    0.142857,
-    0.25,
-    0.166667
+    0.125,
+    0.166667,
+    0.142857
    ]
   },
   {
@@ -246,6 +249,7 @@
     "width": 128,
     "n_static_learn": 8,
     "dropout": 0.0,
+    "bloques": 12,
     "lags": [
      2,
      1,
@@ -309,9 +313,9 @@
    "stats": "stats_SBnc.npz",
    "var_weights": [
     0.2,
-    0.142857,
-    0.25,
-    0.166667
+    0.0,
+    0.166667,
+    0.142857
    ]
   },
   {
@@ -323,6 +327,7 @@
     "width": 48,
     "n_static_learn": 16,
     "dropout": 0.1,
+    "bloques": 12,
     "lags": [
      2,
      1,
@@ -379,8 +384,8 @@
    "var_weights": [
     0.0,
     0.0,
-    0.25,
-    0.166667
+    0.166667,
+    0.142857
    ]
   },
   {
@@ -392,6 +397,7 @@
     "width": 64,
     "n_static_learn": 16,
     "dropout": 0.1,
+    "bloques": 12,
     "lags": [
      2,
      1,
@@ -447,9 +453,9 @@
    "stats": "stats_UB64m.npz",
    "var_weights": [
     0.4,
-    0.142857,
-    0.25,
-    0.166667
+    0.125,
+    0.166667,
+    0.142857
    ]
   },
   {
@@ -461,6 +467,7 @@
     "width": 64,
     "n_static_learn": 16,
     "dropout": 0.1,
+    "bloques": 12,
     "lags": [
      2,
      1,
@@ -516,9 +523,84 @@
    "stats": "stats_UB64me60.npz",
    "var_weights": [
     0.2,
-    0.285714,
+    0.125,
     0.0,
-    0.166667
+    0.142857
+   ]
+  },
+  {
+   "name": "DB",
+   "fold": "full",
+   "cfg": {
+    "exp": "DB",
+    "model": "dilnet",
+    "width": 64,
+    "n_static_learn": 16,
+    "dropout": 0.1,
+    "bloques": 12,
+    "lags": [
+     2,
+     1,
+     0
+    ],
+    "derived": false,
+    "init_frame": false,
+    "static_feats": [
+     "dem",
+     "dz",
+     "slope",
+     "asp_sin",
+     "asp_cos",
+     "tpi3",
+     "tpi5",
+     "tpi15",
+     "lat",
+     "lon"
+    ],
+    "gfs_interp": false,
+    "aux": [
+     "clim",
+     "base"
+    ],
+    "target": "base",
+    "clim_days": 0,
+    "base_cc": true,
+    "base_lapse_h": false,
+    "recency_tau": 45,
+    "pseudo": "",
+    "pseudo_w": 0.5,
+    "loss": "metric",
+    "loss_w": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "epochs": 40,
+    "bs": 32,
+    "lr": 0.001,
+    "wd": 0.05,
+    "sched": "cosine",
+    "warmup": 0.05,
+    "ema": 0.999,
+    "amp": true,
+    "patience": 0,
+    "noise": 0.0
+   },
+   "weights": [
+    "DB_s0.pt",
+    "DB_s1.pt",
+    "DB_s2.pt",
+    "DB_s3.pt",
+    "DB_s4.pt",
+    "DB_s5.pt"
+   ],
+   "stats": "stats_DB.npz",
+   "var_weights": [
+    0.0,
+    0.375,
+    0.333333,
+    0.285714
    ]
   }
  ]

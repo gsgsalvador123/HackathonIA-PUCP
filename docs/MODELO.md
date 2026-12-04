@@ -32,6 +32,7 @@ Bitácora técnica del modelo de RanchaAlerta, del starter (0.428) al ensamble a
 | + U-Net de base física | el mismo objetivo en la U-Net (+0.016 individual) | 0.491 | **0.504** |
 | + U-Net con pérdida = métrica | U-Net de base física entrenada directamente con la métrica | 0.493 | **0.507** |
 | + U-Net anchas y miembros sin climatología | U-Net w64 (MSE y métrica), U-Net orientada al viento, TB/SB sin la climatología como entrada | 0.497 | **0.508** |
+| + DilNet | red residual dilatada a resolución completa (mejor modelo individual y el más robusto) | 0.499 | **0.510** |
 
 ## 3. Técnicas que funcionaron
 
@@ -41,7 +42,8 @@ Bitácora técnica del modelo de RanchaAlerta, del starter (0.428) al ensamble a
 4. **Objetivo = corrección sobre una base física.** Fue el mayor salto. La base es el GFS interpolado a 3 km con la T corregida por altura (γ ajustado: 3.4 K/km) y la RH ajustada por Clausius–Clapeyron. La red aprende lo que falta. Funciona mejor que predecir la anomalía sobre la climatología de feb–jun porque no arrastra la estación del train. En la U-Net subió de 0.449 a 0.465 y la T bajó de 1.02 a 0.95 K.
 5. **U-Net residual de doble rama.** Una rama gruesa sobre todo el GFS (ve la costa y la Amazonía) y una rama fina con el relieve y las features. Tiene 3 niveles, GroupNorm, dropout 0.1, weight decay 0.05, EMA de pesos 0.999 y AMP. Es el mejor modelo para la humedad.
 6. **Ensamble con pesos por variable (hill climbing).** La métrica promedia por variable y cada familia gana en algo distinto: las redes ligeras en T y las U-Net en RH y viento.
-7. **Pérdida = la métrica.** No mejoró las U-Net de climatología, pero sí la de base física (UBm, mejor T individual: 0.92 K). Aporta diversidad.
+7. **DilNet: resolución completa con convoluciones dilatadas.** Bloques residuales con dilataciones 1-2-4-8 que nunca bajan de escala, a diferencia de la U-Net. Es el mejor modelo individual (F1 0.475 contra 0.467 de la U-Net), el más robusto con distancia temporal (G1 0.437) y el mejor en T y viento, que dependen del detalle del relieve. Pesa ~2 MB.
+8. **Pérdida = la métrica.** No mejoró las U-Net de climatología, pero sí la de base física (UBm, mejor T individual: 0.92 K). Aporta diversidad.
 
 ## 4. Técnicas que no funcionaron (y por qué)
 
