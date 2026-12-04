@@ -228,3 +228,4 @@ EXPS.update({
     'DBmse': dict(EXPS['DB'], loss='mse_norm'),   # DilNet con MSE
 })
 EXPS.update({'DBnc': dict(EXPS['DB'], aux=('base',))})     # DilNet sin la climatología como entrada
+EXPS.update({'DBf': dict(EXPS['DB'], lags=(2, 1, 0, -1))})   # DilNet con la hora siguiente del GFS (como E5b)
