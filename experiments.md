@@ -72,6 +72,9 @@
 | **ENS-final7** | ENS-final6 + DilNet (6s) | **0.4989** | – | 8.40 / 0.843 / 1.523 / 1.454 | – | – | **0.50956** | 97 MB. DilNet con el mayor peso en T, U y V |
 | DBnc / DBmse | DilNet sin climatología como entrada / con MSE | F1 0.4741 / 0.4662 · DBnc G1 0.4359 (2s) | – | – | 33–36 | – | – | igual o peor que DB. En el ensamble: DBnc +0.0012, DBmse 0 |
 | DB (4s) | 2 semillas más de DilNet en F1 | 0.4706 (s2, s3) | – | – | 34 | – | – | la media de 4 semillas: 0.4727 |
+| DBf | DilNet con t+1 | 0.4725 (2s) | – | – | 35–36 | – | – | con DBnc: ensamble 0.4997 (+0.0012), bajo el umbral: no se envía |
+| DBse | DilNet con atención por canal (squeeze-excitation) | 0.4695 (2s) | – | – | 34–36 | – | – | peor que DB |
+| **ENS-final8** | ENS-final7 con pesos ajustados con F1 + G1 (más fiel al test, 2–35 días después del train) | F1 0.4972 · G1 0.4617 (media 0.4794; pesos solo-F1: 0.4782) | – | – | – | – | **0.51037** | **mejor envío**. Más peso a DilNet, a las redes de base física y a la U-Net ancha más robusta |
 | ENS-u4 | ENS-final con 4 semillas por U-Net (s2, s3 nuevas) | 0.4797 | – | 8.55 / 0.907 / 1.579 / 1.493 | – | – | – | las semillas nuevas salieron ~0.006 peores (azar: E5b s0 se reproduce exacto, 0.4465). Más semillas de U-Net no ayudan |
 | P1 / P2 (E9) | E5b + pseudo-etiquetas del val (profesor = promedio simple de los 5 miembros), peso 0.5 / 1.0 | 0.4564 / 0.4592 (3s) | – | P2: 8.97 / 0.954 / 1.636 / 1.537 | 22 | – | – | sube cada modelo (3s: 0.4631 → 0.4673) pero profesor + alumno = 0.4733 vs. profesor 0.4728: **no mejora el ensamble, no se adopta** |
 | ENS-a | hill climbing por variable en F1: B3, S1r45 (3s), E1b, E2r1, E2r0 | **0.4733** | – | 8.76 / 0.930 / 1.593 / 1.496 | – | – | – | T sale de los modelos tipo starter, RH de la U-Net. Pesos ajustados en F1 (algo optimista) |

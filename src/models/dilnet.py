@@ -15,19 +15,25 @@ def _gn(c):
 
 
 class BloqueDil(nn.Module):
-    def __init__(self, c, d, dropout=0.0):
+    def __init__(self, c, d, dropout=0.0, se=False):
         super().__init__()
+        # squeeze-excitation: resumen global del dominio (régimen del día) que reescala los canales
+        self.se = nn.Sequential(nn.AdaptiveAvgPool2d(1), nn.Conv2d(c, c // 4, 1), nn.GELU(),
+                                nn.Conv2d(c // 4, c, 1), nn.Sigmoid()) if se else None
         self.f = nn.Sequential(nn.Conv2d(c, c, 3, padding=d, dilation=d, padding_mode='replicate'), _gn(c), nn.GELU(),
                                nn.Dropout2d(dropout) if dropout > 0 else nn.Identity(),
                                nn.Conv2d(c, c, 3, padding=1, padding_mode='replicate'), _gn(c))
 
     def forward(self, x):
-        return F.gelu(x + self.f(x))
+        y = self.f(x)
+        if self.se is not None:
+            y = y * self.se(y)
+        return F.gelu(x + y)
 
 
 class DilNet(nn.Module):
     def __init__(self, grid, static, n_lags=3, n_aux=0, n_vars=4, w=64, n_bloques=12, n_static_learn=16,
-                 dropout=0.0, w_coarse=64):
+                 dropout=0.0, w_coarse=64, se=False):
         super().__init__()
         self.register_buffer('grid', torch.as_tensor(grid)[None])
         self.register_buffer('static', torch.as_tensor(static)[None])
@@ -38,7 +44,7 @@ class DilNet(nn.Module):
         cfine = w_coarse + cin + static.shape[0] + n_static_learn + n_aux + 2
         self.stem = nn.Sequential(nn.Conv2d(cfine, w, 3, padding=1), _gn(w), nn.GELU())
         dil = [1, 2, 4, 8]
-        self.cuerpo = nn.Sequential(*[BloqueDil(w, dil[k % 4], dropout) for k in range(n_bloques)])
+        self.cuerpo = nn.Sequential(*[BloqueDil(w, dil[k % 4], dropout, se) for k in range(n_bloques)])
         self.head = nn.Conv2d(w, 4, 1)
         nn.init.zeros_(self.head.weight); nn.init.zeros_(self.head.bias)
 

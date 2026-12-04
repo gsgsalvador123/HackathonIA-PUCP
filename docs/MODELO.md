@@ -32,7 +32,8 @@ Bitácora técnica del modelo de RanchaAlerta, del starter (0.428) al ensamble a
 | + U-Net de base física | el mismo objetivo en la U-Net (+0.016 individual) | 0.491 | **0.504** |
 | + U-Net con pérdida = métrica | U-Net de base física entrenada directamente con la métrica | 0.493 | **0.507** |
 | + U-Net anchas y miembros sin climatología | U-Net w64 (MSE y métrica), U-Net orientada al viento, TB/SB sin la climatología como entrada | 0.497 | **0.508** |
-| + DilNet | red residual dilatada a resolución completa (mejor modelo individual y el más robusto) | 0.499 | **0.510** |
+| + DilNet | red residual dilatada a resolución completa (mejor modelo individual y el más robusto) | 0.499 | **0.5096** |
+| + pesos F1 + G1 | pesos del ensamble ajustados también con el fold de distancia temporal | 0.497 (G1 0.462) | **0.5104** |
 
 ## 3. Técnicas que funcionaron
 

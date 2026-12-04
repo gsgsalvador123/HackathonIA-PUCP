@@ -11,6 +11,7 @@ class Config:
     n_static_learn: int = 8           # canales del mapa estático aprendible
     dropout: float = 0.0
     bloques: int = 12                 # DilNet: bloques residuales dilatados
+    se: bool = False                  # DilNet: atención por canal (squeeze-excitation)
     # inputs
     lags: tuple = (2, 1, 0)           # horas del GFS: t-2, t-1, t
     derived: bool = False             # + punto de rocío y velocidad del viento del GFS como entradas
@@ -229,3 +230,5 @@ EXPS.update({
 })
 EXPS.update({'DBnc': dict(EXPS['DB'], aux=('base',))})     # DilNet sin la climatología como entrada
 EXPS.update({'DBf': dict(EXPS['DB'], lags=(2, 1, 0, -1))})   # DilNet con la hora siguiente del GFS (como E5b)
+
+EXPS.update({'DBse': dict(EXPS['DB'], se=True)})
