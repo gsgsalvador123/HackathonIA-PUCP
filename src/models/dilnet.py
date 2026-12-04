@@ -33,7 +33,7 @@ class BloqueDil(nn.Module):
 
 class DilNet(nn.Module):
     def __init__(self, grid, static, n_lags=3, n_aux=0, n_vars=4, w=64, n_bloques=12, n_static_learn=16,
-                 dropout=0.0, w_coarse=64, se=False):
+                 dropout=0.0, w_coarse=64, se=False, mapas_hora=0):
         super().__init__()
         self.register_buffer('grid', torch.as_tensor(grid)[None])
         self.register_buffer('static', torch.as_tensor(static)[None])
@@ -41,7 +41,8 @@ class DilNet(nn.Module):
         self.coarse = nn.Sequential(nn.Conv2d(cin + 2, w_coarse, 3, padding=1), nn.GELU(),
                                     nn.Conv2d(w_coarse, w_coarse, 3, padding=1), nn.GELU())
         self.static_learn = nn.Parameter(torch.zeros(1, n_static_learn, 70, 35))
-        cfine = w_coarse + cin + static.shape[0] + n_static_learn + n_aux + 2
+        self.mapas_hora = nn.Parameter(torch.zeros(24, mapas_hora, 70, 35)) if mapas_hora else None
+        cfine = w_coarse + cin + static.shape[0] + n_static_learn + n_aux + 2 + mapas_hora
         self.stem = nn.Sequential(nn.Conv2d(cfine, w, 3, padding=1), _gn(w), nn.GELU())
         dil = [1, 2, 4, 8]
         self.cuerpo = nn.Sequential(*[BloqueDil(w, dil[k % 4], dropout, se) for k in range(n_bloques)])
@@ -57,6 +58,8 @@ class DilNet(nn.Module):
         c = self.coarse(torch.cat([x, hv.expand(B, 2, 17, 13)], 1))
         parts = [F.grid_sample(c, g, align_corners=True), F.grid_sample(x, g, align_corners=True),
                  self.static.expand(B, -1, -1, -1), self.static_learn.expand(B, -1, -1, -1), hv.expand(B, 2, 70, 35)]
+        if self.mapas_hora is not None:
+            parts.append(self.mapas_hora[h.long()])
         if aux is not None:
             parts.append(aux)
         y = self.head(self.cuerpo(self.stem(torch.cat(parts, 1))))

@@ -157,7 +157,7 @@ def build_model(cfg, p):
                     n_static_learn=cfg.n_static_learn, dropout=cfg.dropout)
     if cfg.model == 'dilnet':
         return DilNet(p['grid'], p['static'], n_lags=len(cfg.lags) + int(cfg.init_frame), n_aux=n_aux,
-                      n_vars=6 if cfg.derived else 4, w=cfg.width, n_bloques=cfg.bloques, se=cfg.se,
+                      n_vars=6 if cfg.derived else 4, w=cfg.width, n_bloques=cfg.bloques, se=cfg.se, mapas_hora=cfg.mapas_hora,
                       n_static_learn=cfg.n_static_learn, dropout=cfg.dropout)
     raise ValueError(cfg.model)
 
@@ -215,6 +215,7 @@ def run(cfg, fold, seed, d=None, save=True, verbose=True):
     else:
         tr = GPUData(p['Wtr'], p['ttr'], p['Rtr'], p['Atr'], dev, p['Ytr'])
     te = GPUData(p['Wte'], p['tte'], p['Rte'], p['Ate'], dev)
+    tr_t = np.concatenate([p['ttr'], tp]) if cfg.pseudo else p['ttr']
     sd = torch.as_tensor(p['sd_y'], device=dev)
     sw_t = None if sw is None else torch.as_tensor(sw, device=dev)
     vw = torch.as_tensor(cfg.loss_w, dtype=torch.float32, device=dev); vw = vw / vw.mean()
@@ -242,8 +243,10 @@ def run(cfg, fold, seed, d=None, save=True, verbose=True):
     hist, best, best_state, best_ep, bad = [], -9e9, None, -1, 0
     for ep in range(cfg.epochs):
         model.train(); t0 = time.time(); tot = 0.0
-        if cfg.recency_tau > 0:
-            w = np.exp(-days[itr] / cfg.recency_tau)
+        if cfg.recency_tau > 0 or cfg.peso_eval != 1.0:
+            w = np.exp(-days[itr] / cfg.recency_tau) if cfg.recency_tau > 0 else np.ones(len(itr))
+            if cfg.peso_eval != 1.0:            # las horas que evalúa Kaggle se muestrean más
+                w = w * np.where(eval_mask(tr_t[itr]), cfg.peso_eval, 1.0)
             perm = np.random.choice(itr, len(itr), replace=True, p=w / w.sum())
         else:
             perm = np.random.permutation(itr)

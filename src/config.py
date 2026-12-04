@@ -12,6 +12,8 @@ class Config:
     dropout: float = 0.0
     bloques: int = 12                 # DilNet: bloques residuales dilatados
     se: bool = False                  # DilNet: atención por canal (squeeze-excitation)
+    mapas_hora: int = 0               # DilNet: k mapas aprendibles por hora del día (patrón diurno por píxel)
+    peso_eval: float = 1.0            # sobremuestreo de las horas evaluadas (00, 03, …, 21 UTC)
     # inputs
     lags: tuple = (2, 1, 0)           # horas del GFS: t-2, t-1, t
     derived: bool = False             # + punto de rocío y velocidad del viento del GFS como entradas
@@ -232,3 +234,15 @@ EXPS.update({'DBnc': dict(EXPS['DB'], aux=('base',))})     # DilNet sin la clima
 EXPS.update({'DBf': dict(EXPS['DB'], lags=(2, 1, 0, -1))})   # DilNet con la hora siguiente del GFS (como E5b)
 
 EXPS.update({'DBse': dict(EXPS['DB'], se=True)})
+
+EXPS.update({
+    'DBe2': dict(EXPS['DB'], peso_eval=2.0),      # horas evaluadas con el doble de probabilidad
+    'DBh': dict(EXPS['DB'], mapas_hora=4),        # 4 mapas aprendibles por hora UTC
+})
+# Ajuste de hiperparámetros de DilNet (noche del 3 al 4 de dic)
+_DB = EXPS['DB']
+EXPS.update({
+    'DBlr2': dict(_DB, lr=2e-3), 'DBlr5': dict(_DB, lr=5e-4), 'DBbs16': dict(_DB, bs=16),
+    'DBd0': dict(_DB, dropout=0.0), 'DBd2': dict(_DB, dropout=0.2), 'DBwd1': dict(_DB, wd=0.1),
+    'DBwd01': dict(_DB, wd=0.01), 'DBe60': dict(_DB, epochs=60), 'DBclim': dict(_DB, target='clim'),
+})
