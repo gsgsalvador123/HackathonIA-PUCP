@@ -74,16 +74,12 @@
     "E5b_s2.pt",
     "E5b_s3.pt",
     "E5b_s4.pt",
-    "E5b_s5.pt",
-    "E5b_s6.pt",
-    "E5b_s7.pt",
-    "E5b_s8.pt",
-    "E5b_s9.pt"
+    "E5b_s5.pt"
    ],
    "stats": "stats_E5b.npz",
    "var_weights": [
     0.0,
-    0.083333,
+    0.1,
     0.0,
     0.0
    ],
@@ -169,11 +165,7 @@
     "TBnc_s2.pt",
     "TBnc_s3.pt",
     "TBnc_s4.pt",
-    "TBnc_s5.pt",
-    "TBnc_s6.pt",
-    "TBnc_s7.pt",
-    "TBnc_s8.pt",
-    "TBnc_s9.pt"
+    "TBnc_s5.pt"
    ],
    "stats": "stats_TBnc.npz",
    "var_weights": [
@@ -185,7 +177,7 @@
    "t_hour_weights": {
     "0": 0.0,
     "3": 0.0,
-    "6": 0.2,
+    "6": 0.25,
     "9": 0.0,
     "12": 0.0,
     "15": 0.0,
@@ -263,23 +255,19 @@
     "SBnc_s2.pt",
     "SBnc_s3.pt",
     "SBnc_s4.pt",
-    "SBnc_s5.pt",
-    "SBnc_s6.pt",
-    "SBnc_s7.pt",
-    "SBnc_s8.pt",
-    "SBnc_s9.pt"
+    "SBnc_s5.pt"
    ],
-   "stats": "stats_SBnc.npz",
+   "stats": "stats_TBnc.npz",
    "var_weights": [
     0.0,
-    0.083333,
+    0.1,
     0.2,
     0.1
    ],
    "t_hour_weights": {
     "0": 0.0,
     "3": 0.333333,
-    "6": 0.2,
+    "6": 0.0,
     "9": 0.0,
     "12": 0.25,
     "15": 0.333333,
@@ -353,9 +341,10 @@
     "noise": 0.0
    },
    "weights": [
-    "UB64m_s0.pt"
+    "UB64m_s0.pt",
+    "UB64m_s1.pt"
    ],
-   "stats": "stats_UB64m.npz",
+   "stats": "stats_TBnc.npz",
    "var_weights": [
     0.333333,
     0.0,
@@ -439,24 +428,25 @@
     "noise": 0.0
    },
    "weights": [
-    "UB64me60_s0.pt"
+    "UB64me60_s0.pt",
+    "UB64me60_s1.pt"
    ],
-   "stats": "stats_UB64me60.npz",
+   "stats": "stats_TBnc.npz",
    "var_weights": [
     0.0,
-    0.166667,
+    0.2,
     0.2,
     0.2
    ],
    "t_hour_weights": {
-    "0": 0.333333,
+    "0": 0.428571,
     "3": 0.333333,
-    "6": 0.2,
+    "6": 0.25,
     "9": 0.166667,
     "12": 0.0,
     "15": 0.0,
     "18": 0.0,
-    "21": 0.0
+    "21": 0.125
    }
   },
   {
@@ -528,7 +518,7 @@
     "DB_s0.pt",
     "DB_s1.pt"
    ],
-   "stats": "stats_DB.npz",
+   "stats": "stats_TBnc.npz",
    "var_weights": [
     0.0,
     0.0,
@@ -543,7 +533,7 @@
     "12": 0.0,
     "15": 0.0,
     "18": 0.0,
-    "21": 0.125
+    "21": 0.0
    }
   },
   {
@@ -613,10 +603,10 @@
     "DBdia_s2.pt",
     "DBdia_s3.pt"
    ],
-   "stats": "stats_DBdia.npz",
+   "stats": "stats_TBnc.npz",
    "var_weights": [
     0.0,
-    0.083333,
+    0.1,
     0.0,
     0.0
    ],
@@ -701,17 +691,17 @@
     "DBnc_s2.pt",
     "DBnc_s3.pt"
    ],
-   "stats": "stats_DBnc.npz",
+   "stats": "stats_TBnc.npz",
    "var_weights": [
     0.0,
-    0.25,
+    0.2,
     0.2,
     0.3
    ],
    "t_hour_weights": {
-    "0": 0.166667,
+    "0": 0.142857,
     "3": 0.0,
-    "6": 0.2,
+    "6": 0.25,
     "9": 0.0,
     "12": 0.0,
     "15": 0.333333,
@@ -783,10 +773,9 @@
    "weights": [
     "UBdia_s0.pt",
     "UBdia_s1.pt",
-    "UBdia_s2.pt",
-    "UBdia_s3.pt"
+    "UBdia_s2.pt"
    ],
-   "stats": "stats_UBdia.npz",
+   "stats": "stats_TBnc.npz",
    "var_weights": [
     0.333333,
     0.0,
@@ -794,7 +783,7 @@
     0.1
    ],
    "t_hour_weights": {
-    "0": 0.333333,
+    "0": 0.285714,
     "3": 0.0,
     "6": 0.0,
     "9": 0.0,
@@ -872,17 +861,17 @@
     "SBdia_s4.pt",
     "SBdia_s5.pt"
    ],
-   "stats": "stats_SBdia.npz",
+   "stats": "stats_TBnc.npz",
    "var_weights": [
     0.333333,
-    0.333333,
+    0.3,
     0.0,
     0.1
    ],
    "t_hour_weights": {
-    "0": 0.166667,
+    "0": 0.142857,
     "3": 0.333333,
-    "6": 0.2,
+    "6": 0.25,
     "9": 0.333333,
     "12": 0.25,
     "15": 0.333333,
