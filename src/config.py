@@ -271,3 +271,5 @@ EXPS.update({'SBdiam': dict(EXPS['SBdia'], loss='metric')})   # SBdia con pérdi
 EXPS.update({'TBdia': dict(EXPS['TBnc'], lags='dia'),     # starter de base física + secuencia diaria
              'E5bdia': dict(EXPS['E5b'], lags='dia')})    # starter de anomalía + secuencia diaria
 EXPS.update({'DBdianc': dict(EXPS['DBdia'], aux=('base',))})   # DilNet con secuencia diaria y sin climatología como entrada
+EXPS.update({'UB64mnc': dict(EXPS['UB64m'], aux=('base',))})   # U-Net ancha (pérdida = métrica) sin climatología como entrada
+EXPS.update({'DBr90': dict(EXPS['DB'], recency_tau=90)})   # ¿recencia más larga en DilNet? (G1 tiene 15 días de separación, como el test)

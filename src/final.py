@@ -78,13 +78,20 @@ def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', se
     conf, Pte, Pchk = {'version': 3, 'dtype': 'int8 por canal (convoluciones) + float16', 'members': []}, 0, 0
     Wte = pesos_por_hora(pesos, list(miembros), hour(d['tte'][m_te]))
     Wchk = pesos_por_hora(pesos, list(miembros), hour(d['ttr'][check_idx]))
+    guardadas = []
     for i, (exp, n) in enumerate(miembros.items()):
         cfg = get_config(exp)
         p = prepare(cfg, fold, d)
         st = p['stats']
-        np.savez(os.path.join(models_dir, f'stats_{exp}.npz'), mu_x=st['mu_x'], sd_x=st['sd_x'], sd_y=st['sd_y'],
-                 clim_ref=p['clim_ref'], lapse_a=st['lapse']['a'], lapse_gamma=st['lapse']['gamma'],
-                 mu_v=st['mu_v'], sd_v=st['sd_v'])
+        arr = dict(mu_x=st['mu_x'], sd_x=st['sd_x'], sd_y=st['sd_y'], clim_ref=p['clim_ref'],
+                   lapse_a=st['lapse']['a'], lapse_gamma=st['lapse']['gamma'], mu_v=st['mu_v'], sd_v=st['sd_v'])
+        # miembros con las mismas stats comparten archivo (la climatología pesa ~1 MB por miembro)
+        f_st = next((f for f, a in guardadas if a.keys() == arr.keys() and
+                     all(np.array_equal(np.asarray(a[k]), np.asarray(arr[k])) for k in arr)), None)
+        if f_st is None:
+            f_st = f'stats_{exp}.npz'
+            np.savez(os.path.join(models_dir, f_st), **arr)
+            guardadas.append((f_st, arr))
         tr = GPUData(p['Wtr'], p['ttr'], p['Rtr'], p['Atr'], dev, p['Ytr'])
         te = GPUData(p['Wte'], p['tte'], p['Rte'], p['Ate'], dev)
         sd = torch.as_tensor(p['sd_y'], device=dev)
@@ -101,7 +108,7 @@ def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', se
         Pte = Pte + (Pm_te / n) * Wte[i][:, None, None, :]
         Pchk = Pchk + (Pm_chk / n) * Wchk[i][:, None, None, :]
         pe = pesos[exp]
-        conf['members'].append(dict(name=exp, fold=fold, cfg=cfg.to_dict(), weights=files, stats=f'stats_{exp}.npz',
+        conf['members'].append(dict(name=exp, fold=fold, cfg=cfg.to_dict(), weights=files, stats=f_st,
                                     var_weights=list(map(float, pe['var'] if isinstance(pe, dict) else pe)),
                                     t_hour_weights={str(k): float(v) for k, v in pe.get('T_hora', {}).items()}
                                     if isinstance(pe, dict) else {}))

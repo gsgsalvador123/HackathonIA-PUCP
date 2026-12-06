@@ -102,7 +102,7 @@ for exp, n in MIEMBROS.items():
             r = run(cfg, 'full', s, d=d, verbose=False); nota = ''
         print(f'{exp} semilla {s}: {r["best_ep"]} épocas · {r["sec_per_epoch"]:.1f} s/época · {(time.time()-t0)/60:.1f} min acumulados{nota}', flush=True)
 print('Entrenamiento total:', round((time.time() - t0) / 60, 1), 'min')""")
-    md('## 4. Pesos del producto (`models/`) y ensamble\n\nLos `state_dict` se guardan en fp16 (sin optimizador) y **la predicción de test se hace con esos mismos pesos redondeados**: el producto (`app/modelo.py`) reproduce exactamente la submission (`app/test_consistencia.py`).')
+    md('## 4. Pesos del producto (`models/`) y ensamble\n\nLos `state_dict` se guardan sin optimizador, con las convoluciones en int8 (escala fp16 por canal) y el resto en fp16, y **la predicción de test se hace con esos mismos pesos redondeados**: el producto (`app/modelo.py`) reproduce exactamente la submission (`app/test_consistencia.py`).')
     code("""if QUICK:
     MIEMBROS = {e: 1 for e in MIEMBROS}
 MODELS = os.path.join(ROOT, 'models'); os.makedirs(MODELS, exist_ok=True)
