@@ -331,6 +331,8 @@ def run(cfg, fold, seed, d=None, save=True, verbose=True):
             print(s, flush=True)
         if cfg.patience and bad >= cfg.patience:
             break
+        if fold == 'full' and cfg.stop_ep and ep + 1 >= cfg.stop_ep:   # época validada en F1 y G1
+            break
 
     if best_state is None:                      # fold 'full': última época
         best_state = {k: v.detach().clone() for k, v in evm.state_dict().items()}

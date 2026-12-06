@@ -36,6 +36,7 @@ Bitácora técnica del modelo de RanchaAlerta, del starter (0.428) al ensamble a
 | + pesos F1 + G1 | pesos del ensamble ajustados también con el fold de distancia temporal | 0.497 (G1 0.462) | **0.5104** |
 | + pesos de T por hora | la combinación de modelos para la temperatura cambia con la hora UTC (validado con CV por días) | 0.499 (G1 0.465) | **0.5117** |
 | + DilNet con la secuencia diaria y DilNet sin climatología | la secuencia diaria del GFS (00…23 UTC) mejora la humedad dentro del ensamble, aunque sola rinde menos | 0.501 (G1 0.468) | **0.5131** |
+| + U-Net y red ligera con secuencia diaria, época validada | U-Net ancha (UBdia, 4 semillas) y red ligera de base física (SBdia, 6 semillas) con la secuencia diaria; los modelos finales cortan en la época validada en F1 y G1; pesos en int8 | 0.504 (G1 0.472) | **0.5156** |
 
 ## 3. Técnicas que funcionaron
 
@@ -71,6 +72,7 @@ Bitácora técnica del modelo de RanchaAlerta, del starter (0.428) al ensamble a
 | Contexto diario comprimido (rama con atención temporal en DilNet) | ±0 individual, +0.0007 en el ensamble | Mejora la RH, pero la información diaria ya está en el resto del ensamble |
 | Muestreo por parecido al periodo a predecir (corrección de covariate shift) | −0.009 en F1, −0.011 en G1 | Con un test tan desplazado, el peso se concentra en pocos días: se pierde más por tener menos data efectiva que lo que se gana en parecido |
 | Pesos del ensamble por zona de altitud | −0.0005 (CV por días) | La combinación óptima por zona no se repite entre días |
+| LightGBM por píxel sobre la corrección de la base física | F1 0.397 solo; peso 0 en el ensamble | Sin convoluciones no ve el patrón espacial; lo que sabe, las redes ya lo saben |
 | Suavizado temporal de la predicción | −0.004 a −0.022 | El ciclo diario tiene cambios bruscos (y el salto artificial de las 00 UTC) |
 | Sesgo medio de F1 corregido | +0.008 en F1, −0.002 en F2 | No es estable entre folds; corregirlo sería sobreajustar |
 
@@ -114,13 +116,15 @@ Análisis del ensamble ENS-final8 sobre las validaciones F1 y G1 (scripts de an�
 ## 7. Ingeniería y reproducibilidad
 
 - **Semillas fijas** en todo el pipeline. `train/submission_notebook.ipynb` entrena el ensamble con el 100 % del train y genera el `submission.csv` enviado; es código copiado de `src/`, el mismo que se validó.
-- **Pesos en fp16 y submission con esos mismos pesos.** `models/` queda bajo 100 MB, y el producto (`app/modelo.py`) reproduce la submission con diferencia máxima 6e-5 (`app/test_consistencia.py`).
-- **Dos errores que encontramos y corregimos:**
+- **Submission con los mismos pesos del producto.** `models/` queda bajo 100 MB, y el producto (`app/modelo.py`) reproduce la submission con diferencia máxima 3e-5 (`app/test_consistencia.py`).
+- **Tres errores que encontramos y corregimos:**
   - **TF32:** en GPU Ampere/Ada, PyTorch usa TF32 en las convoluciones por defecto, y eso cambiaba las predicciones ~1e-2 frente a la CPU. La inferencia se hace en FP32 exacto.
+  - **Época del modelo final:** al reentrenar con el 100 % no hay validación y se guardaba la última época. Los modelos con la secuencia diaria rinden mejor en la época 18–24 y en la 40 ya sobreajustaron (−0.01 a −0.02); los pesos del ensamble, en cambio, se habían ajustado con la mejor época. Ahora el modelo final corta en la época validada (media de F1 y G1) con el mismo calendario de learning rate (`Config.stop_ep`).
   - **Buffers compartidos:** `torch.as_tensor` comparte memoria con numpy, y `load_state_dict` con pesos fp16 pisaba la grilla de interpolación del producto. Ahora se pasan copias.
+- **Pesos en int8:** las convoluciones se guardan en int8 con una escala fp16 por canal y el resto en fp16. El score no cambia (±0.0003) y el ensamble ocupa la mitad, así que entran más semillas bajo los 100 MB. La submission se calcula con esos mismos pesos descuantizados y el producto los lee igual (`src/final.py:cuantizar_int8`, `app/modelo.py`).
 
 ## 8. Estado actual y siguientes pasos
 
-- **Mejor envío (LB 0.51310):** ENS-final9: ENS-final8 + DilNet con secuencia diaria (DBdia) + DilNet sin climatología (DBnc), con pesos de T por hora. Para quedar bajo 100 MB se bajaron semillas a los miembros de menos peso. Cuatro familias de redes ligeras (E5b, S1w128, TBnc y SBnc, 10 semillas c/u), tres U-Net de base física (UBv, UB64m, UB64me60) y DilNet (6 semillas), con pesos por variable ajustados con F1 + G1. Pesa 97 MB en fp16.
+- **Mejor envío (LB 0.51563):** ENS-final11: ENS-final9 + U-Net ancha con secuencia diaria (UBdia, 4 semillas) + red ligera de base física con secuencia diaria (SBdia, 6 semillas). Los modelos finales de DilNet y de las U-Net cortan en la época validada (`stop_ep`) y los pesos van en int8 por canal (94 MB). Miembros con peso: E5b, TBnc y SBnc (10 semillas c/u), UB64m, UB64me60, DB (2), DBdia (4), DBnc (4), UBdia (4) y SBdia (6); pesos por variable ajustados con F1 + G1 y pesos de T por hora. El envío anterior con UBdia (final10, 0.51199) bajó por usar 1 sola semilla y la última época.
 - **Techo observado:** las variantes de DilNet y las nuevas familias suman +0.001 al ensamble. Para pasar de ~0.51 hace falta información nueva en la entrada, no más capacidad.
-- **Secuencia diaria, cerrada:** la cruda sobreajusta y la comprimida empata con DilNet. Las dos mejoran la humedad, pero el ensamble ya la captura: juntas suman +0.002 en F1, bajo el umbral. El código queda (`lags='dia'`, `ctx_dia`) por si se combina con otra idea.
+- **Secuencia diaria:** sola rinde menos (sobreajusta antes y pierde en viento), pero dentro del ensamble mejora la humedad. Con tres familias (DilNet, U-Net ancha y red ligera de base física) y cortando en la época validada sumó +0.0045 en el LB (0.5117 → 0.5156). La versión comprimida (`ctx_dia`) y el starter con secuencia diaria (TBdia) no suman.

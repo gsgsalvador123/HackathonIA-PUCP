@@ -42,6 +42,7 @@ class Config:
     warmup: float = 0.05              # fracción de pasos de warmup (cosine)
     ema: float = 0.0                  # decay EMA (0 = sin EMA)
     amp: bool = False
+    stop_ep: int = 0                  # fold 'full': corta en esta época (la validada), con el mismo calendario de lr
     patience: int = 0                 # early stopping (0 = no corta; igual guarda la mejor época)
     noise: float = 0.0                # ruido gaussiano en el GFS normalizado (train)
 
@@ -261,3 +262,12 @@ EXPS.update({'DBdia20': dict(EXPS['DBdia'], epochs=20, dropout=0.2)})   # secuen
 EXPS.update({'DBctx': dict(EXPS['DB'], ctx_dia=32)})   # DilNet + contexto diario comprimido
 EXPS.update({'DBsim5': dict(EXPS['DB'], sim_w=0.5), 'DBsim10': dict(EXPS['DB'], sim_w=1.0)})   # covariate shift: pesos por parecido
 EXPS.update({'UBdia': dict(EXPS['UB64m'], lags='dia', bs=16)})   # U-Net ancha + secuencia diaria
+# Época de corte para el reentrenamiento con el 100 %: media de las mejores épocas en F1 y G1 (mismo calendario de lr).
+for _e, _k in {'DBdia': 18, 'UBdia': 24, 'DBnc': 33, 'DB': 34, 'UB64me60': 44}.items():
+    EXPS[_e] = dict(EXPS[_e], stop_ep=_k)
+EXPS.update({'SBdia': dict(EXPS['SBnc'], lags='dia')})   # red ligera de base física + secuencia diaria
+EXPS['SBdia'] = dict(EXPS['SBdia'], stop_ep=17)   # mejores épocas F1/G1: 15-20
+EXPS.update({'SBdiam': dict(EXPS['SBdia'], loss='metric')})   # SBdia con pérdida = métrica
+EXPS.update({'TBdia': dict(EXPS['TBnc'], lags='dia'),     # starter de base física + secuencia diaria
+             'E5bdia': dict(EXPS['E5b'], lags='dia')})    # starter de anomalía + secuencia diaria
+EXPS.update({'DBdianc': dict(EXPS['DBdia'], aux=('base',))})   # DilNet con secuencia diaria y sin climatología como entrada

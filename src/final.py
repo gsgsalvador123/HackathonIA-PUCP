@@ -23,6 +23,31 @@ def redondear_fp16(sdict):
     return {k: (v.detach().cpu().half() if v.is_floating_point() else v.detach().cpu()) for k, v in sdict.items()}
 
 
+def cuantizar_int8(sdict):
+    """Pesos de convolución en int8 con una escala fp16 por canal de salida (la mitad que fp16, mismo score:
+    ±0.0003 en F1/G1). El resto en fp16. La submission se calcula con estos mismos pesos descuantizados."""
+    out = {}
+    for k, v in sdict.items():
+        v = v.detach().cpu()
+        if v.is_floating_point() and v.ndim == 4 and k.endswith('.weight') and v.shape[0] > 1:
+            esc = (v.float().abs().amax(dim=(1, 2, 3), keepdim=True).clamp_min(1e-12) / 127).half()
+            out[k] = torch.round(v.float() / esc.float()).clamp(-127, 127).to(torch.int8)
+            out[k + '::escala'] = esc
+        else:
+            out[k] = v.half() if v.is_floating_point() else v
+    return out
+
+
+def descuantizar(sdict):
+    """Inverso de cuantizar_int8 (y lee también los pesos fp16 de antes). Igual que app/modelo.py."""
+    out = {}
+    for k, v in sdict.items():
+        if k.endswith('::escala'):
+            continue
+        out[k] = v.float() * sdict[k + '::escala'].float() if k + '::escala' in sdict else (v.float() if v.is_floating_point() else v)
+    return out
+
+
 def pesos_por_hora(pesos, miembros, horas):
     """Pesos (M, n, 4) normalizados por hora y variable. pesos[e] = [wRH, wT, wU, wV] o
     {'var': [...], 'T_hora': {hora UTC: wT}}: la T usa el peso de su hora si existe."""
@@ -50,7 +75,7 @@ def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', se
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
     check_idx = np.sort(np.random.default_rng(0).choice(len(d['ttr']), 20, replace=False))
     m_te = eval_mask(d['tte'])
-    conf, Pte, Pchk = {'version': 2, 'dtype': 'float16', 'members': []}, 0, 0
+    conf, Pte, Pchk = {'version': 3, 'dtype': 'int8 por canal (convoluciones) + float16', 'members': []}, 0, 0
     Wte = pesos_por_hora(pesos, list(miembros), hour(d['tte'][m_te]))
     Wchk = pesos_por_hora(pesos, list(miembros), hour(d['ttr'][check_idx]))
     for i, (exp, n) in enumerate(miembros.items()):
@@ -65,12 +90,12 @@ def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', se
         sd = torch.as_tensor(p['sd_y'], device=dev)
         files, Pm_te, Pm_chk = [], 0, 0
         for s in range(seeds_desde, seeds_desde + n):
-            sdict = redondear_fp16(torch.load(os.path.join(art_dir, 'ckpt', f'{exp}_{fold}_s{s}.pt'), map_location='cpu'))
+            sdict = cuantizar_int8(torch.load(os.path.join(art_dir, 'ckpt', f'{exp}_{fold}_s{s}.pt'), map_location='cpu'))
             fn = f'{exp}_s{s}.pt'
             torch.save(sdict, os.path.join(models_dir, fn))
             files.append(fn)
             net = build_model(cfg, p).to(dev)
-            net.load_state_dict({k: v.float() for k, v in sdict.items()})
+            net.load_state_dict(descuantizar(sdict))
             Pm_te = Pm_te + predict(net, te, np.arange(len(d['tte'])), sd)[m_te]
             Pm_chk = Pm_chk + predict(net, tr, check_idx, sd)
         Pte = Pte + (Pm_te / n) * Wte[i][:, None, None, :]

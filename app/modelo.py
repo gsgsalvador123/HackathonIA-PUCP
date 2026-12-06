@@ -325,7 +325,9 @@ class Miembro:
                 net = UNet(self.grid.copy(), sfe.copy(), n_lags=self.n_lags, n_aux=n_aux, w=cfg['width'],
                            n_static_learn=cfg['n_static_learn'], dropout=cfg['dropout'])
             sd = torch.load(models_dir / w, map_location='cpu', weights_only=True)
-            net.load_state_dict({k: v.float() for k, v in sd.items()})
+            # convoluciones en int8 con escala fp16 por canal ('::escala'); el resto en fp16 (igual que src/final.py)
+            net.load_state_dict({k: (v.float() * sd[k + '::escala'].float() if k + '::escala' in sd else v.float())
+                                 for k, v in sd.items() if not k.endswith('::escala')})
             self.nets.append(net.to(dev).eval())
         self.dev = dev
 
