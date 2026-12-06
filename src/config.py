@@ -276,3 +276,6 @@ EXPS.update({'DBr90': dict(EXPS['DB'], recency_tau=90)})   # ¿recencia más lar
 EXPS.update({'SBdiaR25': dict(EXPS['SBdia'], recency_tau=25),     # ¿más peso a lo reciente? (el test se parece a fines de junio)
              'DBncR25': dict(EXPS['DBnc'], recency_tau=25),
              'UBdiaR25': dict(EXPS['UBdia'], recency_tau=25)})
+# E9 v2: alumnos con pseudo-etiquetas del ensamble (simulación honesta en G1: profesor con pesos de G2+G3)
+for _e in ('E5b', 'TBnc', 'SBnc', 'UB64me60', 'DBdia', 'DBnc', 'UBdia', 'SBdia'):
+    EXPS[_e + 'pG1'] = dict(EXPS[_e], pseudo='G1_ens', pseudo_w=1.0)
