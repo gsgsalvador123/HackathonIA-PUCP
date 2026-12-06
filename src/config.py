@@ -273,3 +273,6 @@ EXPS.update({'TBdia': dict(EXPS['TBnc'], lags='dia'),     # starter de base fís
 EXPS.update({'DBdianc': dict(EXPS['DBdia'], aux=('base',))})   # DilNet con secuencia diaria y sin climatología como entrada
 EXPS.update({'UB64mnc': dict(EXPS['UB64m'], aux=('base',))})   # U-Net ancha (pérdida = métrica) sin climatología como entrada
 EXPS.update({'DBr90': dict(EXPS['DB'], recency_tau=90)})   # ¿recencia más larga en DilNet? (G1 tiene 15 días de separación, como el test)
+EXPS.update({'SBdiaR25': dict(EXPS['SBdia'], recency_tau=25),     # ¿más peso a lo reciente? (el test se parece a fines de junio)
+             'DBncR25': dict(EXPS['DBnc'], recency_tau=25),
+             'UBdiaR25': dict(EXPS['UBdia'], recency_tau=25)})
