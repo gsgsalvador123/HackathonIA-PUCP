@@ -15,12 +15,30 @@ import torch
 
 from .config import get_config
 from .data import ROOT, load
-from .metric import VARS, eval_mask
+from .metric import hour, VARS, eval_mask
 from .train import ART, GPUData, build_model, predict, prepare
 
 
 def redondear_fp16(sdict):
     return {k: (v.detach().cpu().half() if v.is_floating_point() else v.detach().cpu()) for k, v in sdict.items()}
+
+
+def pesos_por_hora(pesos, miembros, horas):
+    """Pesos (M, n, 4) normalizados por hora y variable. pesos[e] = [wRH, wT, wU, wV] o
+    {'var': [...], 'T_hora': {hora UTC: wT}}: la T usa el peso de su hora si existe."""
+    M = []
+    for e in miembros:
+        pe = pesos[e]
+        var = np.array(pe['var'] if isinstance(pe, dict) else pe, dtype=np.float64)
+        w = np.tile(var, (len(horas), 1))
+        if isinstance(pe, dict) and pe.get('T_hora'):
+            th = {int(k): float(v) for k, v in pe['T_hora'].items()}
+            for i, hh in enumerate(horas):
+                if int(hh) in th:
+                    w[i, 1] = th[int(hh)]
+        M.append(w)
+    M = np.array(M); tot = M.sum(0, keepdims=True)
+    return M / np.where(tot > 0, tot, 1.0)
 
 
 def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', seeds_desde=0):
@@ -33,8 +51,9 @@ def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', se
     check_idx = np.sort(np.random.default_rng(0).choice(len(d['ttr']), 20, replace=False))
     m_te = eval_mask(d['tte'])
     conf, Pte, Pchk = {'version': 2, 'dtype': 'float16', 'members': []}, 0, 0
-    wsum = np.array([pesos[e] for e in miembros], dtype=np.float64).sum(0)
-    for exp, n in miembros.items():
+    Wte = pesos_por_hora(pesos, list(miembros), hour(d['tte'][m_te]))
+    Wchk = pesos_por_hora(pesos, list(miembros), hour(d['ttr'][check_idx]))
+    for i, (exp, n) in enumerate(miembros.items()):
         cfg = get_config(exp)
         p = prepare(cfg, fold, d)
         st = p['stats']
@@ -54,12 +73,14 @@ def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', se
             net.load_state_dict({k: v.float() for k, v in sdict.items()})
             Pm_te = Pm_te + predict(net, te, np.arange(len(d['tte'])), sd)[m_te]
             Pm_chk = Pm_chk + predict(net, tr, check_idx, sd)
-        w = np.array(pesos[exp], dtype=np.float64) / wsum
-        Pte = Pte + (Pm_te / n) * w[None, None, None, :]
-        Pchk = Pchk + (Pm_chk / n) * w[None, None, None, :]
-        conf['members'].append(dict(name=exp, fold=fold, cfg=cfg.to_dict(), weights=files,
-                                    stats=f'stats_{exp}.npz', var_weights=list(map(float, pesos[exp]))))
-        print(f'{exp}: {n} semillas · pesos {np.round(w, 3)}', flush=True)
+        Pte = Pte + (Pm_te / n) * Wte[i][:, None, None, :]
+        Pchk = Pchk + (Pm_chk / n) * Wchk[i][:, None, None, :]
+        pe = pesos[exp]
+        conf['members'].append(dict(name=exp, fold=fold, cfg=cfg.to_dict(), weights=files, stats=f'stats_{exp}.npz',
+                                    var_weights=list(map(float, pe['var'] if isinstance(pe, dict) else pe)),
+                                    t_hour_weights={str(k): float(v) for k, v in pe.get('T_hora', {}).items()}
+                                    if isinstance(pe, dict) else {}))
+        print(f'{exp}: {n} semillas · pesos medios {np.round(Wte[i].mean(0), 3)}', flush=True)
     Pte = Pte.astype(np.float32); Pchk = Pchk.astype(np.float32)
     Pte[..., 0] = np.clip(Pte[..., 0], 0, 100); Pchk[..., 0] = np.clip(Pchk[..., 0], 0, 100)
     np.savez(os.path.join(models_dir, 'check_pred.npz'), P=Pchk, idx=check_idx, times=d['ttr'][check_idx])
@@ -79,6 +100,7 @@ def main():
     a = ap.parse_args()
     wj = json.load(open(a.weights))
     W = {e: w for e, w in zip(wj['exps'], wj['W'])}
+    W = {e: (dict(var=w, T_hora=wj['T_hora'][e]) if wj.get('T_hora', {}).get(e) else w) for e, w in W.items()}
     miembros = {m.split(':')[0]: int(m.split(':')[1]) for m in a.member}
     for f in os.listdir(a.models):                       # limpia pesos de un ensamble anterior
         if f.endswith('.pt') or f.startswith('stats_'):

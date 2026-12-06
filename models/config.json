@@ -13,6 +13,8 @@
     "dropout": 0.0,
     "bloques": 12,
     "se": false,
+    "mapas_hora": 0,
+    "peso_eval": 1.0,
     "lags": [
      2,
      1,
@@ -20,6 +22,7 @@
      -1
     ],
     "derived": false,
+    "ctx_dia": 0,
     "init_frame": false,
     "static_feats": [
      "dem",
@@ -42,6 +45,7 @@
     "clim_days": 0,
     "base_cc": true,
     "base_lapse_h": false,
+    "sim_w": 0.0,
     "recency_tau": 45,
     "pseudo": "",
     "pseudo_w": 0.5,
@@ -78,10 +82,20 @@
    "stats": "stats_E5b.npz",
    "var_weights": [
     0.0,
-    0.142857,
+    0.14285714285714285,
     0.0,
     0.0
-   ]
+   ],
+   "t_hour_weights": {
+    "0": 0.0,
+    "3": 0.0,
+    "6": 0.0,
+    "9": 0.25,
+    "12": 0.0,
+    "15": 0.0,
+    "18": 0.0,
+    "21": 0.25
+   }
   },
   {
    "name": "S1w128",
@@ -94,12 +108,15 @@
     "dropout": 0.0,
     "bloques": 12,
     "se": false,
+    "mapas_hora": 0,
+    "peso_eval": 1.0,
     "lags": [
      2,
      1,
      0
     ],
     "derived": false,
+    "ctx_dia": 0,
     "init_frame": false,
     "static_feats": [
      "dem",
@@ -122,6 +139,7 @@
     "clim_days": 0,
     "base_cc": true,
     "base_lapse_h": false,
+    "sim_w": 0.0,
     "recency_tau": 45,
     "pseudo": "",
     "pseudo_w": 0.5,
@@ -157,11 +175,21 @@
    ],
    "stats": "stats_S1w128.npz",
    "var_weights": [
-    0.166667,
+    0.16666666666666666,
     0.0,
     0.0,
     0.0
-   ]
+   ],
+   "t_hour_weights": {
+    "0": 0.0,
+    "3": 0.0,
+    "6": 0.0,
+    "9": 0.0,
+    "12": 0.0,
+    "15": 0.0,
+    "18": 0.0,
+    "21": 0.0
+   }
   },
   {
    "name": "TBnc",
@@ -174,6 +202,8 @@
     "dropout": 0.0,
     "bloques": 12,
     "se": false,
+    "mapas_hora": 0,
+    "peso_eval": 1.0,
     "lags": [
      2,
      1,
@@ -181,6 +211,7 @@
      -1
     ],
     "derived": false,
+    "ctx_dia": 0,
     "init_frame": false,
     "static_feats": [
      "dem",
@@ -202,6 +233,7 @@
     "clim_days": 0,
     "base_cc": true,
     "base_lapse_h": false,
+    "sim_w": 0.0,
     "recency_tau": 45,
     "pseudo": "",
     "pseudo_w": 0.5,
@@ -238,10 +270,20 @@
    "stats": "stats_TBnc.npz",
    "var_weights": [
     0.0,
-    0.142857,
+    0.14285714285714285,
     0.25,
-    0.166667
-   ]
+    0.16666666666666666
+   ],
+   "t_hour_weights": {
+    "0": 0.0,
+    "3": 0.3333333333333333,
+    "6": 0.3333333333333333,
+    "9": 0.25,
+    "12": 0.2,
+    "15": 0.125,
+    "18": 0.5,
+    "21": 0.25
+   }
   },
   {
    "name": "SBnc",
@@ -254,12 +296,15 @@
     "dropout": 0.0,
     "bloques": 12,
     "se": false,
+    "mapas_hora": 0,
+    "peso_eval": 1.0,
     "lags": [
      2,
      1,
      0
     ],
     "derived": false,
+    "ctx_dia": 0,
     "init_frame": false,
     "static_feats": [
      "dem",
@@ -281,6 +326,7 @@
     "clim_days": 0,
     "base_cc": true,
     "base_lapse_h": false,
+    "sim_w": 0.0,
     "recency_tau": 45,
     "pseudo": "",
     "pseudo_w": 0.5,
@@ -316,11 +362,21 @@
    ],
    "stats": "stats_SBnc.npz",
    "var_weights": [
-    0.166667,
-    0.142857,
+    0.16666666666666666,
+    0.14285714285714285,
     0.25,
-    0.166667
-   ]
+    0.16666666666666666
+   ],
+   "t_hour_weights": {
+    "0": 0.0,
+    "3": 0.3333333333333333,
+    "6": 0.3333333333333333,
+    "9": 0.0,
+    "12": 0.4,
+    "15": 0.625,
+    "18": 0.25,
+    "21": 0.25
+   }
   },
   {
    "name": "UBv",
@@ -333,12 +389,15 @@
     "dropout": 0.1,
     "bloques": 12,
     "se": false,
+    "mapas_hora": 0,
+    "peso_eval": 1.0,
     "lags": [
      2,
      1,
      0
     ],
     "derived": false,
+    "ctx_dia": 0,
     "init_frame": false,
     "static_feats": [
      "dem",
@@ -361,6 +420,7 @@
     "clim_days": 0,
     "base_cc": true,
     "base_lapse_h": false,
+    "sim_w": 0.0,
     "recency_tau": 0.0,
     "pseudo": "",
     "pseudo_w": 0.5,
@@ -387,11 +447,21 @@
    ],
    "stats": "stats_UBv.npz",
    "var_weights": [
-    0.166667,
+    0.16666666666666666,
     0.0,
     0.0,
     0.0
-   ]
+   ],
+   "t_hour_weights": {
+    "0": 0.0,
+    "3": 0.0,
+    "6": 0.0,
+    "9": 0.0,
+    "12": 0.0,
+    "15": 0.0,
+    "18": 0.0,
+    "21": 0.0
+   }
   },
   {
    "name": "UB64m",
@@ -404,12 +474,15 @@
     "dropout": 0.1,
     "bloques": 12,
     "se": false,
+    "mapas_hora": 0,
+    "peso_eval": 1.0,
     "lags": [
      2,
      1,
      0
     ],
     "derived": false,
+    "ctx_dia": 0,
     "init_frame": false,
     "static_feats": [
      "dem",
@@ -432,6 +505,7 @@
     "clim_days": 0,
     "base_cc": true,
     "base_lapse_h": false,
+    "sim_w": 0.0,
     "recency_tau": 45,
     "pseudo": "",
     "pseudo_w": 0.5,
@@ -458,11 +532,21 @@
    ],
    "stats": "stats_UB64m.npz",
    "var_weights": [
-    0.333333,
+    0.3333333333333333,
     0.0,
     0.0,
-    0.166667
-   ]
+    0.16666666666666666
+   ],
+   "t_hour_weights": {
+    "0": 0.0,
+    "3": 0.0,
+    "6": 0.0,
+    "9": 0.0,
+    "12": 0.2,
+    "15": 0.0,
+    "18": 0.0,
+    "21": 0.0
+   }
   },
   {
    "name": "UB64me60",
@@ -475,12 +559,15 @@
     "dropout": 0.1,
     "bloques": 12,
     "se": false,
+    "mapas_hora": 0,
+    "peso_eval": 1.0,
     "lags": [
      2,
      1,
      0
     ],
     "derived": false,
+    "ctx_dia": 0,
     "init_frame": false,
     "static_feats": [
      "dem",
@@ -503,6 +590,7 @@
     "clim_days": 0,
     "base_cc": true,
     "base_lapse_h": false,
+    "sim_w": 0.0,
     "recency_tau": 45,
     "pseudo": "",
     "pseudo_w": 0.5,
@@ -529,11 +617,21 @@
    ],
    "stats": "stats_UB64me60.npz",
    "var_weights": [
-    0.166667,
-    0.285714,
+    0.16666666666666666,
+    0.2857142857142857,
     0.25,
-    0.166667
-   ]
+    0.16666666666666666
+   ],
+   "t_hour_weights": {
+    "0": 0.75,
+    "3": 0.3333333333333333,
+    "6": 0.3333333333333333,
+    "9": 0.25,
+    "12": 0.0,
+    "15": 0.125,
+    "18": 0.0,
+    "21": 0.0
+   }
   },
   {
    "name": "DB",
@@ -546,12 +644,15 @@
     "dropout": 0.1,
     "bloques": 12,
     "se": false,
+    "mapas_hora": 0,
+    "peso_eval": 1.0,
     "lags": [
      2,
      1,
      0
     ],
     "derived": false,
+    "ctx_dia": 0,
     "init_frame": false,
     "static_feats": [
      "dem",
@@ -574,6 +675,7 @@
     "clim_days": 0,
     "base_cc": true,
     "base_lapse_h": false,
+    "sim_w": 0.0,
     "recency_tau": 45,
     "pseudo": "",
     "pseudo_w": 0.5,
@@ -606,10 +708,20 @@
    "stats": "stats_DB.npz",
    "var_weights": [
     0.0,
-    0.285714,
+    0.2857142857142857,
     0.25,
-    0.333333
-   ]
+    0.3333333333333333
+   ],
+   "t_hour_weights": {
+    "0": 0.25,
+    "3": 0.0,
+    "6": 0.0,
+    "9": 0.25,
+    "12": 0.2,
+    "15": 0.125,
+    "18": 0.25,
+    "21": 0.25
+   }
   }
  ]
 }

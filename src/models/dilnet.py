@@ -31,14 +31,35 @@ class BloqueDil(nn.Module):
         return F.gelu(x + y)
 
 
+class ContextoDiario(nn.Module):
+    """Codifica los 24 cuadros del GFS del día con pesos compartidos (+ posición horaria aprendible)
+    y los resume con atención temporal cuya consulta es la hora objetivo (4 cabezas)."""
+    def __init__(self, n_vars, c=32, cabezas=4):
+        super().__init__()
+        self.pos = nn.Parameter(torch.zeros(24, c, 1, 1))
+        self.enc = nn.Sequential(nn.Conv2d(n_vars, c, 3, padding=1), nn.GELU(), nn.Conv2d(c, c, 3, padding=1))
+        self.q = nn.Embedding(24, cabezas * 24)
+        nn.init.zeros_(self.q.weight)        # arranca como promedio diario
+        self.cabezas = cabezas
+
+    def forward(self, xd, h):
+        B, T, V = xd.shape[0], xd.shape[1], xd.shape[-1]
+        f = self.enc(xd.permute(0, 1, 4, 2, 3).reshape(B * T, V, 17, 13)).reshape(B, T, -1, 17, 13) + self.pos
+        a = self.q(h.long()).reshape(B, self.cabezas, T).softmax(-1)          # (B, cabezas, 24)
+        f = f.reshape(B, T, self.cabezas, -1, 17, 13)
+        return torch.einsum('bkt,btkchw->bkchw', a, f).reshape(B, -1, 17, 13)
+
+
 class DilNet(nn.Module):
     def __init__(self, grid, static, n_lags=3, n_aux=0, n_vars=4, w=64, n_bloques=12, n_static_learn=16,
-                 dropout=0.0, w_coarse=64, se=False, mapas_hora=0):
+                 dropout=0.0, w_coarse=64, se=False, mapas_hora=0, ctx_dia=0):
         super().__init__()
         self.register_buffer('grid', torch.as_tensor(grid)[None])
         self.register_buffer('static', torch.as_tensor(static)[None])
         cin = n_vars * n_lags
-        self.coarse = nn.Sequential(nn.Conv2d(cin + 2, w_coarse, 3, padding=1), nn.GELU(),
+        self.n_lags = n_lags
+        self.ctx = ContextoDiario(n_vars, ctx_dia) if ctx_dia else None
+        self.coarse = nn.Sequential(nn.Conv2d(cin + 2 + ctx_dia, w_coarse, 3, padding=1), nn.GELU(),
                                     nn.Conv2d(w_coarse, w_coarse, 3, padding=1), nn.GELU())
         self.static_learn = nn.Parameter(torch.zeros(1, n_static_learn, 70, 35))
         self.mapas_hora = nn.Parameter(torch.zeros(24, mapas_hora, 70, 35)) if mapas_hora else None
@@ -50,12 +71,15 @@ class DilNet(nn.Module):
         nn.init.zeros_(self.head.weight); nn.init.zeros_(self.head.bias)
 
     def forward(self, x, h, aux=None):
-        B, L = x.shape[:2]
-        x = x.permute(0, 1, 4, 2, 3).reshape(B, L * x.shape[-1], 17, 13)
+        B = x.shape[0]
+        xd = x[:, self.n_lags:] if self.ctx is not None else None
+        x = x[:, :self.n_lags]
+        x = x.permute(0, 1, 4, 2, 3).reshape(B, self.n_lags * x.shape[-1], 17, 13)
         ang = 2 * np.pi * h.float() / 24
         hv = torch.stack([torch.sin(ang), torch.cos(ang)], 1)[..., None, None]
         g = self.grid.expand(B, -1, -1, -1)
-        c = self.coarse(torch.cat([x, hv.expand(B, 2, 17, 13)], 1))
+        cin = [x, hv.expand(B, 2, 17, 13)] + ([self.ctx(xd, h)] if xd is not None else [])
+        c = self.coarse(torch.cat(cin, 1))
         parts = [F.grid_sample(c, g, align_corners=True), F.grid_sample(x, g, align_corners=True),
                  self.static.expand(B, -1, -1, -1), self.static_learn.expand(B, -1, -1, -1), hv.expand(B, 2, 70, 35)]
         if self.mapas_hora is not None:

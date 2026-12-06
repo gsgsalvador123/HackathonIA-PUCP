@@ -43,6 +43,7 @@ def main():
     a = ap.parse_args()
     wj = json.loads(Path(a.weights).read_text())
     W = {e: w for e, w in zip(wj['exps'], wj['W'])}
+    TH = wj.get('T_hora', {})          # pesos de T por hora UTC (opcional)
     miembros = [(m.split(':')[0], int(m.split(':')[1])) for m in a.member]
     for e, _ in miembros:
         assert e in W, f'{e} no está en los pesos'
@@ -85,7 +86,7 @@ print('torch', torch.__version__, '· cuda', torch.cuda.is_available(), '· QUIC
 
     md('## 2. Configuración del ensamble final\n\nMiembros, semillas y pesos por variable (RH, T, U, V). Los pesos salen del hill climbing sobre las predicciones de validación F1 (ver `experiments.md`).')
     code('MIEMBROS = ' + json.dumps({e: n for e, n in miembros}) + '\n'
-         'PESOS = ' + json.dumps({e: [round(x, 6) for x in W[e]] for e, _ in miembros}) + '\n'
+         'PESOS = ' + json.dumps({e: (dict(var=[round(x, 6) for x in W[e]], T_hora={k: round(v, 6) for k, v in TH[e].items()}) if TH.get(e) else [round(x, 6) for x in W[e]]) for e, _ in miembros}) + '\n'
          "for e in MIEMBROS: print(e, get_config(e).to_dict())")
     md('## 3. Entrenamiento con el 100 % del train')
     code("""d = load()

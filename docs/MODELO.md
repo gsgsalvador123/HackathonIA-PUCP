@@ -34,6 +34,7 @@ Bitácora técnica del modelo de RanchaAlerta, del starter (0.428) al ensamble a
 | + U-Net anchas y miembros sin climatología | U-Net w64 (MSE y métrica), U-Net orientada al viento, TB/SB sin la climatología como entrada | 0.497 | **0.508** |
 | + DilNet | red residual dilatada a resolución completa (mejor modelo individual y el más robusto) | 0.499 | **0.5096** |
 | + pesos F1 + G1 | pesos del ensamble ajustados también con el fold de distancia temporal | 0.497 (G1 0.462) | **0.5104** |
+| + pesos de T por hora | la combinación de modelos para la temperatura cambia con la hora UTC (validado con CV por días) | 0.499 (G1 0.465) | **0.5117** |
 
 ## 3. Técnicas que funcionaron
 
@@ -65,6 +66,10 @@ Bitácora técnica del modelo de RanchaAlerta, del starter (0.428) al ensamble a
 | DilNet con objetivo de climatología | −0.031 | La anomalía climatológica arrastra la estación del train; la base física no |
 | DilNet: mapas por hora, atención por canal, más profunda o ancha, t+1 | ±0.001 | La arquitectura ya captura esos patrones |
 | Geometría solar como entrada | −0.004 a −0.009 | No se puede validar de forma honesta: los dos folds caen en la insolación mínima del año |
+| Secuencia diaria completa del GFS (00…23 UTC) como entrada de DilNet | −0.017 individual (mejor RH, peor T y viento); +0.0015 en el ensamble | 96 canales de entrada para ~2 500 muestras: sobreajusta desde la época 18 |
+| Contexto diario comprimido (rama con atención temporal en DilNet) | ±0 individual, +0.0007 en el ensamble | Mejora la RH, pero la información diaria ya está en el resto del ensamble |
+| Muestreo por parecido al periodo a predecir (corrección de covariate shift) | −0.009 en F1, −0.011 en G1 | Con un test tan desplazado, el peso se concentra en pocos días: se pierde más por tener menos data efectiva que lo que se gana en parecido |
+| Pesos del ensamble por zona de altitud | −0.0005 (CV por días) | La combinación óptima por zona no se repite entre días |
 | Suavizado temporal de la predicción | −0.004 a −0.022 | El ciclo diario tiene cambios bruscos (y el salto artificial de las 00 UTC) |
 | Sesgo medio de F1 corregido | +0.008 en F1, −0.002 en F2 | No es estable entre folds; corregirlo sería sobreajustar |
 
@@ -78,6 +83,7 @@ F1 valida solo 1 día después del fin del train, pero el test empieza 2 días d
 | Red ligera, objetivo base física (SB) | 0.457 | 0.420 | −0.036 |
 | U-Net base física (UB) | 0.464 | 0.419 | −0.046 |
 | U-Net base física, pérdida = métrica (UBm) | 0.465 | 0.426 | −0.039 |
+| DilNet base física, pérdida = métrica (DB) | 0.475 | 0.437 | −0.038 |
 
 **Lecturas:**
 - La base física es la más robusta. Por eso sus mejoras suben más en el LB que en F1.
@@ -92,6 +98,18 @@ F1 valida solo 1 día después del fin del train, pero el test empieza 2 días d
 - **Gradiente térmico de la zona: ~3.4 K/km**, no los 6.5 estándar. A las 00 UTC sale −0.4 K/km, otra vez por el reinicio.
 - **El modelo suaviza los extremos de humedad**, como todo modelo con MSE: en feb–mar da la mitad de horas con RH ≥ 90 % que el WRF. El producto adapta el umbral del índice de rancha (85 % + lluvia) y lo documenta.
 
+## 6b. Dónde está el error del ensamble (diagnóstico, 4 dic)
+
+Análisis del ensamble ENS-final8 sobre las validaciones F1 y G1 (scripts de análisis, no cambian el modelo).
+
+- **Por hora:** a las 00 UTC el error relativo es mínimo (0.12 en viento, 0.24 en T) porque el WRF recién arranca. A las 03 UTC el viento ya tiene todo su error (0.60–0.64), y el peor caso es V a las 21 UTC (0.90).
+- **Por variable:** V (0.70) y U (0.57) son los que más restan al score, más que RH (0.33) y T (0.41).
+- **Escala:** el 72 % del error de RH, el 60 % del de T y ~52 % del de viento están en escalas de 15 km o más. No es falta de detalle fino, sino diferencias de régimen entre el WRF y lo que se infiere del GFS.
+- **El sesgo no es corregible:** el sesgo medio por píxel y hora de una quincena no se repite en la siguiente. Entre F3, F2 y F1 sus mapas tienen correlación de −0.48 a +0.31, y el sesgo medio de RH cambia de signo (+1.4 en F2, −2.8 en F1). Una corrección de sesgo agregaría ruido.
+- **Días malos:** del 18 al 21 de junio el error sube de ~0.44 a ~0.6–0.68. El WRF está mucho más húmedo que la predicción (sesgo de RH −4 a −6) y fallan todas las variables a la vez: es un evento de tiempo, no un defecto fijo.
+- **El test está fuera del rango del train:** el día típico del test es más frío y más seco que ~95 % de los días del train (RH media del dominio 70 % vs. 80 %). Un clasificador de días pone el 86 % del parecido con el test en junio, contra el 53 % que le da la recencia τ = 45.
+- **Pesos por hora:** con validación cruzada por días (F1 + G1), ajustar los pesos del ensamble por hora mejora la T (0.899 → 0.880) y el score sube +0.002. En RH y viento no cambia nada.
+
 ## 7. Ingeniería y reproducibilidad
 
 - **Semillas fijas** en todo el pipeline. `train/submission_notebook.ipynb` entrena el ensamble con el 100 % del train y genera el `submission.csv` enviado; es código copiado de `src/`, el mismo que se validó.
@@ -102,5 +120,6 @@ F1 valida solo 1 día después del fin del train, pero el test empieza 2 días d
 
 ## 8. Estado actual y siguientes pasos
 
-- **Ensamble actual (LB 0.5078):** 4 familias de redes ligeras (E5b, S1w128, TBnc y SBnc, 10 semillas c/u) y 3 U-Net de base física (orientada al viento y dos anchas con la pérdida de la métrica). En total 43 redes y 84 MB en fp16. El mejor ensamble sin límite de tamaño da 0.498 en F1, pero pesa ~242 MB.
-- **En curso:** geometría solar como entrada (iluminación de cada ladera por hora y estación, que explica parte del cambio de estación) y una arquitectura residual dilatada (DilNet) para diversificar el ensamble.
+- **Mejor envío (LB 0.51165):** ENS-final8 con pesos de T por hora (antes 0.51037). Cuatro familias de redes ligeras (E5b, S1w128, TBnc y SBnc, 10 semillas c/u), tres U-Net de base física (UBv, UB64m, UB64me60) y DilNet (6 semillas), con pesos por variable ajustados con F1 + G1. Pesa 97 MB en fp16.
+- **Techo observado:** las variantes de DilNet y las nuevas familias suman +0.001 al ensamble. Para pasar de ~0.51 hace falta información nueva en la entrada, no más capacidad.
+- **Secuencia diaria, cerrada:** la cruda sobreajusta y la comprimida empata con DilNet. Las dos mejoran la humedad, pero el ensamble ya la captura: juntas suman +0.002 en F1, bajo el umbral. El código queda (`lags='dia'`, `ctx_dia`) por si se combina con otra idea.

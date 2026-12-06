@@ -38,6 +38,19 @@ def windows(X, t, lags=(2, 1, 0), init=False):
     pos = {k: i for i, k in enumerate(ts)}
     if init:   # + GFS de las 00 UTC del mismo día (arranque diario de las simulaciones WRF)
         lags = tuple(lags) + ('init',)
+    if lags == 'dia':   # secuencia diaria: GFS de las 00…23 UTC del mismo día (orden fijo)
+        out = np.empty((len(X), 24) + X.shape[1:], np.float32)
+        for i, k in enumerate(ts):
+            base = k.normalize()
+            for j in range(24):
+                idx = pos.get(base + pd.Timedelta(hours=j))
+                if idx is None:                   # hueco: la hora disponible más cercana del mismo día
+                    for dd in range(1, 24):
+                        idx = pos.get(base + pd.Timedelta(hours=min(23, j + dd))) or pos.get(base + pd.Timedelta(hours=max(0, j - dd)))
+                        if idx is not None:
+                            break
+                out[i, j] = X[idx] if idx is not None else X[i]
+        return out
     out = np.empty((len(X), len(lags)) + X.shape[1:], np.float32)
     for i, k in enumerate(ts):
         for j, lag in enumerate(lags):

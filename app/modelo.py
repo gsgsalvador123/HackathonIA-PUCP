@@ -93,9 +93,23 @@ def physical_base(Xt_interp, dz, a, gamma):
 
 
 def windows(X, t, lags=(2, 1, 0)):
-    """Ventanas (n, L, 17, 13, 4); si falta una hora usa la disponible más cercana a t."""
+    """Ventanas (n, L, 17, 13, 4); si falta una hora usa la disponible más cercana a t.
+    lags='dia': las 24 horas (00…23 UTC) del mismo día, igual que src/data.py."""
     ts = pd.to_datetime(np.asarray(t).astype(str), format='%Y%m%d%H')
     pos = {k: i for i, k in enumerate(ts)}
+    if isinstance(lags, str) and lags == 'dia':
+        out = np.empty((len(X), 24) + X.shape[1:], np.float32)
+        for i, k in enumerate(ts):
+            base = k.normalize()
+            for j in range(24):
+                idx = pos.get(base + pd.Timedelta(hours=j))
+                if idx is None:
+                    for dd in range(1, 24):
+                        idx = pos.get(base + pd.Timedelta(hours=min(23, j + dd))) or pos.get(base + pd.Timedelta(hours=max(0, j - dd)))
+                        if idx is not None:
+                            break
+                out[i, j] = X[idx] if idx is not None else X[i]
+        return out
     out = np.empty((len(X), len(lags)) + X.shape[1:], np.float32)
     for i, k in enumerate(ts):
         for j, lag in enumerate(lags):
@@ -227,14 +241,33 @@ class BloqueDil(nn.Module):
         return F.gelu(x + self.f(x))
 
 
+class ContextoDiario(nn.Module):
+    """Igual que src/models/dilnet.py: 24 cuadros del día con pesos compartidos + atención por hora."""
+    def __init__(self, n_vars, c=32, cabezas=4):
+        super().__init__()
+        self.pos = nn.Parameter(torch.zeros(24, c, 1, 1))
+        self.enc = nn.Sequential(nn.Conv2d(n_vars, c, 3, padding=1), nn.GELU(), nn.Conv2d(c, c, 3, padding=1))
+        self.q = nn.Embedding(24, cabezas * 24)
+        self.cabezas = cabezas
+
+    def forward(self, xd, h):
+        B, T, V = xd.shape[0], xd.shape[1], xd.shape[-1]
+        f = self.enc(xd.permute(0, 1, 4, 2, 3).reshape(B * T, V, 17, 13)).reshape(B, T, -1, 17, 13) + self.pos
+        a = self.q(h.long()).reshape(B, self.cabezas, T).softmax(-1)
+        f = f.reshape(B, T, self.cabezas, -1, 17, 13)
+        return torch.einsum('bkt,btkchw->bkchw', a, f).reshape(B, -1, 17, 13)
+
+
 class DilNet(nn.Module):
     def __init__(self, grid, static, n_lags=3, n_aux=0, n_vars=4, w=64, n_bloques=12, n_static_learn=16,
-                 dropout=0.0, w_coarse=64):
+                 dropout=0.0, w_coarse=64, ctx_dia=0):
         super().__init__()
         self.register_buffer('grid', torch.as_tensor(grid)[None])
         self.register_buffer('static', torch.as_tensor(static)[None])
         cin = n_vars * n_lags
-        self.coarse = nn.Sequential(nn.Conv2d(cin + 2, w_coarse, 3, padding=1), nn.GELU(),
+        self.n_lags = n_lags
+        self.ctx = ContextoDiario(n_vars, ctx_dia) if ctx_dia else None
+        self.coarse = nn.Sequential(nn.Conv2d(cin + 2 + ctx_dia, w_coarse, 3, padding=1), nn.GELU(),
                                     nn.Conv2d(w_coarse, w_coarse, 3, padding=1), nn.GELU())
         self.static_learn = nn.Parameter(torch.zeros(1, n_static_learn, 70, 35))
         cfine = w_coarse + cin + static.shape[0] + n_static_learn + n_aux + 2
@@ -245,12 +278,15 @@ class DilNet(nn.Module):
         nn.init.zeros_(self.head.weight); nn.init.zeros_(self.head.bias)
 
     def forward(self, x, h, aux=None):
-        B, L = x.shape[:2]
-        x = x.permute(0, 1, 4, 2, 3).reshape(B, L * x.shape[-1], 17, 13)
+        B = x.shape[0]
+        xd = x[:, self.n_lags:] if self.ctx is not None else None
+        x = x[:, :self.n_lags]
+        x = x.permute(0, 1, 4, 2, 3).reshape(B, self.n_lags * x.shape[-1], 17, 13)
         ang = 2 * np.pi * h.float() / 24
         hv = torch.stack([torch.sin(ang), torch.cos(ang)], 1)[..., None, None]
         g = self.grid.expand(B, -1, -1, -1)
-        c = self.coarse(torch.cat([x, hv.expand(B, 2, 17, 13)], 1))
+        cin = [x, hv.expand(B, 2, 17, 13)] + ([self.ctx(xd, h)] if xd is not None else [])
+        c = self.coarse(torch.cat(cin, 1))
         parts = [F.grid_sample(c, g, align_corners=True), F.grid_sample(x, g, align_corners=True),
                  self.static.expand(B, -1, -1, -1), self.static_learn.expand(B, -1, -1, -1), hv.expand(B, 2, 70, 35)]
         if aux is not None:
@@ -274,17 +310,19 @@ class Miembro:
         self.dz = static_features(static)['dz']
         sfe = stack_static(static, cfg['static_feats'])
         n_aux = 4 * len(cfg['aux'])
+        self.n_lags = 24 if cfg['lags'] == 'dia' else len(cfg['lags'])
         self.nets = []
         for w in spec['weights']:
             if cfg['model'] == 'starter':
                 # copias: los buffers de la red comparten memoria con el array y load_state_dict (fp16) los pisa
-                net = StarterNet(self.grid.copy(), sfe.copy(), n_lags=len(cfg['lags']), n_aux=n_aux,
+                net = StarterNet(self.grid.copy(), sfe.copy(), n_lags=self.n_lags, n_aux=n_aux,
                                  gfs_interp=cfg['gfs_interp'], w=cfg['width'], n_static_learn=cfg['n_static_learn'])
             elif cfg['model'] == 'dilnet':
-                net = DilNet(self.grid.copy(), sfe.copy(), n_lags=len(cfg['lags']), n_aux=n_aux, w=cfg['width'],
-                             n_bloques=cfg.get('bloques', 12), n_static_learn=cfg['n_static_learn'], dropout=cfg['dropout'])
+                net = DilNet(self.grid.copy(), sfe.copy(), n_lags=self.n_lags, n_aux=n_aux, w=cfg['width'],
+                             n_bloques=cfg.get('bloques', 12), n_static_learn=cfg['n_static_learn'], dropout=cfg['dropout'],
+                             ctx_dia=cfg.get('ctx_dia', 0))
             else:
-                net = UNet(self.grid.copy(), sfe.copy(), n_lags=len(cfg['lags']), n_aux=n_aux, w=cfg['width'],
+                net = UNet(self.grid.copy(), sfe.copy(), n_lags=self.n_lags, n_aux=n_aux, w=cfg['width'],
                            n_static_learn=cfg['n_static_learn'], dropout=cfg['dropout'])
             sd = torch.load(models_dir / w, map_location='cpu', weights_only=True)
             net.load_state_dict({k: v.float() for k, v in sd.items()})
@@ -298,7 +336,10 @@ class Miembro:
         clim = st['clim_ref']
         B = physical_base(interp_to_wrf(X, self.grid), self.dz, float(st['lapse_a']), float(st['lapse_gamma']))
         R = clim[h] if cfg['target'] == 'clim' else B
-        W = (windows(X, times, tuple(cfg['lags'])) - st['mu_x']) / st['sd_x']
+        lags = cfg['lags'] if cfg['lags'] == 'dia' else tuple(cfg['lags'])
+        W = (windows(X, times, lags) - st['mu_x']) / st['sd_x']
+        if cfg.get('ctx_dia', 0):                 # contexto diario: 24 cuadros extra al final
+            W = np.concatenate([W, (windows(X, times, 'dia') - st['mu_x']) / st['sd_x']], 1)
         aux = None
         if cfg['aux']:
             parts = [((clim[h] if a == 'clim' else B) - st['mu_v']) / st['sd_v'] for a in cfg['aux']]
@@ -328,14 +369,27 @@ class Modelo:
         self.static = static
         dev = dev or ('cuda' if torch.cuda.is_available() else 'cpu')
         self.miembros = [Miembro(m, static, models_dir, dev) for m in self.config['members']]
-        self.W = np.array([m['var_weights'] for m in self.config['members']], dtype=np.float32)   # (M, 4)
-        self.W = self.W / self.W.sum(0, keepdims=True)
+        self.W = np.array([m['var_weights'] for m in self.config['members']], dtype=np.float64)   # (M, 4)
+        # pesos de T por hora UTC (opcional): {hora: wT}
+        self.T_hora = [{int(k): float(v) for k, v in m.get('t_hour_weights', {}).items()} for m in self.config['members']]
+
+    def pesos(self, times):
+        """(M, n, 4) normalizados por hora y variable: igual que src/final.py:pesos_por_hora."""
+        h = np.array([int(str(k)[-2:]) for k in times])
+        M = np.repeat(self.W[:, None, :], len(h), 1).copy()
+        for i, th in enumerate(self.T_hora):
+            for j, hh in enumerate(h):
+                if hh in th:
+                    M[i, j, 1] = th[hh]
+        tot = M.sum(0, keepdims=True)
+        return M / np.where(tot > 0, tot, 1.0)
 
     def predecir(self, X, times):
         P = 0
-        for m, w in zip(self.miembros, self.W):
+        Wt = self.pesos(times)
+        for m, w in zip(self.miembros, Wt):
             if w.sum() > 0:
-                P = P + m.predecir(X, times) * w[None, None, None, :]
+                P = P + m.predecir(X, times) * w[:, None, None, :]
         P = np.asarray(P, dtype=np.float32)
         P[..., 0] = np.clip(P[..., 0], 0, 100)
         return P

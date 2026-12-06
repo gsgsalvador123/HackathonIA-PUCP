@@ -17,6 +17,7 @@ class Config:
     # inputs
     lags: tuple = (2, 1, 0)           # horas del GFS: t-2, t-1, t
     derived: bool = False             # + punto de rocío y velocidad del viento del GFS como entradas
+    ctx_dia: int = 0                  # DilNet: >0 = canales del contexto diario (GFS 00…23 UTC codificado y atendido según la hora)
     init_frame: bool = False          # + GFS de las 00 UTC del día (condición inicial de la simulación WRF)
     static_feats: tuple = ('dem',)    # features estáticas en la grilla fina
     gfs_interp: bool = False          # GFS de la ventana interpolado a la grilla fina como input
@@ -26,6 +27,7 @@ class Config:
     clim_days: int = 0                # >0: climatología (ref y aux) solo con los últimos N días del train
     base_cc: bool = True              # base física: RH ajustada por Clausius-Clapeyron
     base_lapse_h: bool = False        # base física: gradiente térmico distinto para cada hora UTC (inversiones)
+    sim_w: float = 0.0                # >0: mezcla del muestreo por recencia con el parecido de cada día al periodo a predecir (0..1)
     recency_tau: float = 0.0          # >0: muestreo de train con peso exp((t − t_max)/tau días)
     pseudo: str = ''                  # E9: artifacts/pseudo/<pseudo>.npz (P, times) con etiquetas del ensamble
     pseudo_w: float = 0.5             # peso de las muestras pseudo-etiquetadas en la pérdida
@@ -49,6 +51,8 @@ class Config:
             if k not in names:
                 raise KeyError(f'Config no tiene {k}')
             cur = getattr(self, k)
+            if k == 'lags' and v == 'dia':                    # secuencia diaria completa
+                setattr(self, k, 'dia'); continue
             if isinstance(v, str) and not isinstance(cur, str):
                 v = _parse(v, cur)
             setattr(self, k, tuple(v) if isinstance(cur, tuple) and not isinstance(v, tuple) else v)
@@ -251,3 +255,9 @@ EXPS.update({
     'DBbh': dict(EXPS['DB'], base_lapse_h=True),
 })
 EXPS.update({'DBlong': dict(EXPS['DB'], lags=(6, 4, 2, 1, 0, -1, -2))})   # DilNet con más contexto temporal
+
+EXPS.update({'DBdia': dict(EXPS['DB'], lags='dia', bs=16)})   # DilNet con la secuencia de las 24 h del día
+EXPS.update({'DBdia20': dict(EXPS['DBdia'], epochs=20, dropout=0.2)})   # secuencia diaria, menos épocas y más dropout
+EXPS.update({'DBctx': dict(EXPS['DB'], ctx_dia=32)})   # DilNet + contexto diario comprimido
+EXPS.update({'DBsim5': dict(EXPS['DB'], sim_w=0.5), 'DBsim10': dict(EXPS['DB'], sim_w=1.0)})   # covariate shift: pesos por parecido
+EXPS.update({'UBdia': dict(EXPS['UB64m'], lags='dia', bs=16)})   # U-Net ancha + secuencia diaria

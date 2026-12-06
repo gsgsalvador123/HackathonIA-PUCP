@@ -68,6 +68,32 @@ def mos_base(variante, fold, Xtr, ttr, Xte, tte, Ytr, trn, grid, clim):
     return Rtr, Rte, R
 
 
+def similarity_weights(Xsrc, tsrc, Xtgt, ttgt, C=0.1):
+    """Peso de cada hora de Xsrc según cuánto se parece su día al periodo objetivo (solo GFS, sin Y).
+    Clasificador logístico día-fuente vs. día-objetivo con el perfil diario del GFS (media del dominio y
+    dos cuadrantes, a las 00/06/12/18 UTC). Devuelve odds p/(1-p) por hora, normalizadas a media 1."""
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.preprocessing import StandardScaler
+
+    def day_feats(X, t):
+        h = hour(t); dd = np.array([k[:8] for k in t]); keys = sorted(set(dd)); out = []
+        for k in keys:
+            s = dd == k; f = []
+            for hh in (0, 6, 12, 18):
+                q = s & (h == hh)
+                x = X[q if q.any() else s].mean(0)
+                f += list(x.mean((0, 1))) + list(x[:8, :6].mean((0, 1))) + list(x[9:, 7:].mean((0, 1)))
+            out.append(f)
+        return np.array(out), keys, dd
+    Fs, ks, dds = day_feats(Xsrc, tsrc); Ft, _, _ = day_feats(Xtgt, ttgt)
+    sc = StandardScaler().fit(np.vstack([Fs, Ft]))
+    clf = LogisticRegression(C=C, max_iter=2000).fit(sc.transform(np.vstack([Fs, Ft])), np.r_[np.zeros(len(Fs)), np.ones(len(Ft))])
+    pr = clf.predict_proba(sc.transform(Fs))[:, 1]
+    odds = dict(zip(ks, pr / (1 - pr)))
+    w = np.array([odds[k] for k in dds])
+    return w / w.mean()
+
+
 def days_to_end(t, trn):
     """Días desde cada hora hasta la última hora del train del fold (≥0 en el train)."""
     ts = pd.to_datetime(t, format='%Y%m%d%H')
@@ -137,6 +163,9 @@ def prepare(cfg, fold, d=None):
         Xtr_in, Xte_in = Xtr, Xte
     Wtr = (windows(Xtr_in, ttr, cfg.lags, cfg.init_frame) - mu_x) / sd_x
     Wte = (windows(Xte_in, tte, cfg.lags, cfg.init_frame) - mu_x) / sd_x
+    if cfg.ctx_dia:                          # contexto diario: 24 cuadros extra al final de la ventana
+        Wtr = np.concatenate([Wtr, (windows(Xtr_in, ttr, 'dia') - mu_x) / sd_x], 1)
+        Wte = np.concatenate([Wte, (windows(Xte_in, tte, 'dia') - mu_x) / sd_x], 1)
     return dict(
         trn=trn, val=val, ttr=ttr, tte=tte, Ytr=Ytr, grid=grid,
         static=stack_static(st, cfg.static_feats), Wtr=Wtr, Wte=Wte, Rtr=Rtr, Rte=Rte,
@@ -149,16 +178,16 @@ def prepare(cfg, fold, d=None):
 def build_model(cfg, p):
     n_aux = 0 if p['Atr'] is None else p['Atr'].shape[1]          # 4 por clim/base, 3 por sol
     if cfg.model == 'starter':
-        return StarterNet(p['grid'], p['static'], n_lags=len(cfg.lags) + int(cfg.init_frame), n_aux=n_aux,
+        return StarterNet(p['grid'], p['static'], n_lags=(24 if cfg.lags == 'dia' else len(cfg.lags)) + int(cfg.init_frame), n_aux=n_aux,
                           n_vars=6 if cfg.derived else 4, gfs_interp=cfg.gfs_interp, w=cfg.width, n_static_learn=cfg.n_static_learn)
     if cfg.model == 'unet':
-        return UNet(p['grid'], p['static'], n_lags=len(cfg.lags) + int(cfg.init_frame), n_aux=n_aux,
+        return UNet(p['grid'], p['static'], n_lags=(24 if cfg.lags == 'dia' else len(cfg.lags)) + int(cfg.init_frame), n_aux=n_aux,
                     n_vars=6 if cfg.derived else 4, w=cfg.width,
                     n_static_learn=cfg.n_static_learn, dropout=cfg.dropout)
     if cfg.model == 'dilnet':
-        return DilNet(p['grid'], p['static'], n_lags=len(cfg.lags) + int(cfg.init_frame), n_aux=n_aux,
+        return DilNet(p['grid'], p['static'], n_lags=(24 if cfg.lags == 'dia' else len(cfg.lags)) + int(cfg.init_frame), n_aux=n_aux,
                       n_vars=6 if cfg.derived else 4, w=cfg.width, n_bloques=cfg.bloques, se=cfg.se, mapas_hora=cfg.mapas_hora,
-                      n_static_learn=cfg.n_static_learn, dropout=cfg.dropout)
+                      n_static_learn=cfg.n_static_learn, dropout=cfg.dropout, ctx_dia=cfg.ctx_dia)
     raise ValueError(cfg.model)
 
 
@@ -192,6 +221,7 @@ def run(cfg, fold, seed, d=None, save=True, verbose=True):
     seed_all(seed)
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
     amp = cfg.amp and dev == 'cuda'
+    d = d or load()
     p = prepare(cfg, fold, d)
     itr, ival = np.where(p['trn'])[0], np.where(p['val'])[0]
     tval = p['ttr'][ival]; Yval = p['Ytr'][ival]
@@ -240,11 +270,19 @@ def run(cfg, fold, seed, d=None, save=True, verbose=True):
         print(f'[{cfg.exp}|{fold}|s{seed}] params {n_par/1e6:.2f}M · train {len(itr)} · val {len(ival)} · '
               f'lapse γ={p["stats"]["lapse"]["gamma"]*1000:.2f} K/km · dev {dev}', flush=True)
 
+    wsim = None
+    if cfg.sim_w > 0:                         # parecido al periodo a predecir: val del fold, o el test en 'full'
+        assert not cfg.pseudo
+        Xt, tt = (d['Xte'], d['tte']) if fold == 'full' else (d['Xtr'][ival], d['ttr'][ival])
+        wsim = np.ones(len(p['ttr']))
+        wsim[itr] = similarity_weights(d['Xtr'][itr], d['ttr'][itr], Xt, tt)
     hist, best, best_state, best_ep, bad = [], -9e9, None, -1, 0
     for ep in range(cfg.epochs):
         model.train(); t0 = time.time(); tot = 0.0
         if cfg.recency_tau > 0 or cfg.peso_eval != 1.0:
             w = np.exp(-days[itr] / cfg.recency_tau) if cfg.recency_tau > 0 else np.ones(len(itr))
+            if wsim is not None:
+                w = (1 - cfg.sim_w) * w / w.mean() + cfg.sim_w * wsim[itr]
             if cfg.peso_eval != 1.0:            # las horas que evalúa Kaggle se muestrean más
                 w = w * np.where(eval_mask(tr_t[itr]), cfg.peso_eval, 1.0)
             perm = np.random.choice(itr, len(itr), replace=True, p=w / w.sum())

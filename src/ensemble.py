@@ -127,3 +127,25 @@ def score_con_pesos(exps, W, fold, d=None, seeds=None):
     Pe = (P * Wn[:, None, None, None, :]).sum(0)
     rm = np.sqrt(((Pe - Y) ** 2).mean((0, 1, 2)))
     return 1 - (rm / D).mean(), rm
+
+
+def fit_T_hora(exps, folds, d=None, seeds=None, iters=40):
+    """Pesos de T por hora UTC (hill climbing por hora sobre las OOF de varios folds).
+    Validado con CV por días en F1 + G1: +0.002 (solo T; en RH y viento no ayuda)."""
+    from .data import load as _load
+    from .metric import hour as _hour
+    d = d or _load()
+    Ps, Ys, Hs = [], [], []
+    for fold in folds:
+        _, val = fold_masks(d['ttr'], fold)
+        m = val & eval_mask(d['ttr'])
+        Ys.append(d['Ytr'][m][..., 1]); Hs.append(_hour(d['ttr'][m]))
+        Ps.append(np.stack([load_avg('oof', e, fold, (seeds or {}).get(e))[0][..., 1] for e in exps]))
+    P, Y, H = np.concatenate(Ps, 1), np.concatenate(Ys, 0), np.concatenate(Hs)
+    out = {e: {} for e in exps}
+    for hh in sorted(set(H)):
+        s = H == hh
+        w, _ = hill_climb(P[:, s].reshape(len(exps), -1), Y[s].ravel(), iters)
+        for e, x in zip(exps, w):
+            out[e][int(hh)] = float(x)
+    return out
