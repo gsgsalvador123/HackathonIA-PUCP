@@ -43,6 +43,7 @@ class Config:
     ema: float = 0.0                  # decay EMA (0 = sin EMA)
     amp: bool = False
     stop_ep: int = 0                  # fold 'full': corta en esta época (la validada), con el mismo calendario de lr
+    da_w: float = 0.0                 # adaptación de dominio adversarial (DANN) con las entradas SIN etiqueta del periodo a predecir
     patience: int = 0                 # early stopping (0 = no corta; igual guarda la mejor época)
     noise: float = 0.0                # ruido gaussiano en el GFS normalizado (train)
 
@@ -279,3 +280,6 @@ EXPS.update({'SBdiaR25': dict(EXPS['SBdia'], recency_tau=25),     # ¿más peso 
 # E9 v2: alumnos con pseudo-etiquetas del ensamble (simulación honesta en G1: profesor con pesos de G2+G3)
 for _e in ('E5b', 'TBnc', 'SBnc', 'UB64me60', 'DBdia', 'DBnc', 'UBdia', 'SBdia'):
     EXPS[_e + 'pG1'] = dict(EXPS[_e], pseudo='G1_ens', pseudo_w=1.0)
+# DANN: alineación adversarial de rasgos entre el train y el periodo a predecir (solo entradas, sin etiquetas)
+for _a, _n in ((1e-3, '3'), (1e-2, '2'), (1e-1, '1')):
+    EXPS['SBdiaDA' + _n] = dict(EXPS['SBdia'], da_w=_a)

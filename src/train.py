@@ -175,6 +175,32 @@ def prepare(cfg, fold, d=None):
     )
 
 
+class _InvGrad(torch.autograd.Function):
+    """Inversión de gradiente (DANN): identidad hacia adelante, −λ·grad hacia atrás."""
+    @staticmethod
+    def forward(ctx, x, lam):
+        ctx.lam = lam
+        return x.view_as(x)
+
+    @staticmethod
+    def backward(ctx, g):
+        return -ctx.lam * g, None
+
+
+class Dominio(torch.nn.Module):
+    """Clasificador train-vs-periodo a predecir sobre los rasgos que entran a la última capa (promedio espacial)."""
+    def __init__(self, c, h=64):
+        super().__init__()
+        self.mlp = torch.nn.Sequential(torch.nn.Linear(c, h), torch.nn.ReLU(), torch.nn.Dropout(0.1), torch.nn.Linear(h, 2))
+
+    def forward(self, f, lam):
+        return self.mlp(_InvGrad.apply(f.float().mean((2, 3)), lam))
+
+
+def capa_final(model):
+    return model.dec[-1] if isinstance(model, StarterNet) else model.head
+
+
 def build_model(cfg, p):
     n_aux = 0 if p['Atr'] is None else p['Atr'].shape[1]          # 4 por clim/base, 3 por sol
     if cfg.model == 'starter':
@@ -245,12 +271,20 @@ def run(cfg, fold, seed, d=None, save=True, verbose=True):
     else:
         tr = GPUData(p['Wtr'], p['ttr'], p['Rtr'], p['Atr'], dev, p['Ytr'])
     te = GPUData(p['Wte'], p['tte'], p['Rte'], p['Ate'], dev)
+    if cfg.da_w > 0:
+        tgt, itg = (te, np.arange(len(p['tte']))) if fold == 'full' else (tr, ival)
     tr_t = np.concatenate([p['ttr'], tp]) if cfg.pseudo else p['ttr']
     sd = torch.as_tensor(p['sd_y'], device=dev)
     sw_t = None if sw is None else torch.as_tensor(sw, device=dev)
     vw = torch.as_tensor(cfg.loss_w, dtype=torch.float32, device=dev); vw = vw / vw.mean()
 
     model = build_model(cfg, p).to(dev)
+    dom = None
+    if cfg.da_w > 0:                          # entradas sin etiqueta del periodo a predecir: val del fold, o el test en 'full'
+        rasgos = {}
+        capa_final(model).register_forward_hook(lambda m, inp, out: rasgos.__setitem__('f', inp[0]) if rasgos.get('on') else None)
+        dom = Dominio(capa_final(model).in_channels).to(dev)
+        opt_dom = torch.optim.AdamW(dom.parameters(), lr=cfg.lr, weight_decay=1e-4)
     ema = None
     if cfg.ema > 0:
         ema = torch.optim.swa_utils.AveragedModel(
@@ -294,8 +328,21 @@ def run(cfg, fold, seed, d=None, save=True, verbose=True):
             if cfg.noise > 0:
                 x = x + cfg.noise * torch.randn_like(x)
             yt = (y - r) / sd
+            if dom is not None:
+                rasgos['on'] = True
             with torch.autocast('cuda', dtype=torch.float16, enabled=amp):
                 out = model(x, h, a)
+            if dom is not None:
+                f_src = rasgos['f']
+                xt_, ht_, at_, _, _ = tgt.batch(np.random.choice(itg, len(bidx)))
+                with torch.autocast('cuda', dtype=torch.float16, enabled=amp):
+                    model(xt_, ht_, at_)
+                f_tgt = rasgos['f']; rasgos['on'] = False
+                prog = (ep * len(perm) + s) / (cfg.epochs * len(perm))
+                lam = 2.0 / (1.0 + np.exp(-10 * prog)) - 1.0
+                lg = dom(torch.cat([f_src, f_tgt]), lam)
+                lab = torch.cat([torch.zeros(len(f_src)), torch.ones(len(f_tgt))]).long().to(dev)
+                loss_dom = torch.nn.functional.cross_entropy(lg, lab)
             if sw_t is None:
                 loss = loss_fn(out.float(), yt)
             else:                                    # MSE normalizada con peso por muestra (pseudo-etiquetas)
@@ -303,7 +350,12 @@ def run(cfg, fold, seed, d=None, save=True, verbose=True):
                 per = (((out.float() - yt) ** 2).mean((1, 2)) * vw).mean(1)
                 loss = (per * wb).sum() / wb.sum()
             opt.zero_grad(set_to_none=True)
-            scaler.scale(loss).backward(); scaler.step(opt); scaler.update(); sched.step()
+            if dom is not None:
+                opt_dom.zero_grad(set_to_none=True)
+                loss_tot = loss + cfg.da_w * loss_dom
+                scaler.scale(loss_tot).backward(); scaler.step(opt); scaler.step(opt_dom); scaler.update(); sched.step()
+            else:
+                scaler.scale(loss).backward(); scaler.step(opt); scaler.update(); sched.step()
             if ema is not None:
                 ema.update_parameters(model)
             tot += loss.item() * len(x)

@@ -75,6 +75,7 @@ Bitácora técnica del modelo de RanchaAlerta, del starter (0.428) al ensamble a
 | Pesos del ensamble por zona de altitud | −0.0005 (CV por días) | La combinación óptima por zona no se repite entre días |
 | LightGBM por píxel sobre la corrección de la base física | F1 0.397 solo; peso 0 en el ensamble | Sin convoluciones no ve el patrón espacial; lo que sabe, las redes ya lo saben |
 | Pseudo-etiquetas con el ensamble (simulación honesta en G1) | cada alumno +0.014 a +0.041; ensamble +0.001 | Los alumnos copian al profesor y pierden diversidad |
+| Adaptación de dominio adversarial (DANN) con las entradas del periodo a predecir | −0.004 a −0.029 en G1 | Alinear los rasgos borra la señal de la estación, que es justo la que define la respuesta |
 | Recencia más corta (τ = 25) o más larga (τ = 90) | −0.008 en F1 / sin cambio | τ = 45 ya equilibra lo reciente con la cantidad de datos |
 | Memoria de varios días del GFS para el régimen de humedad | R² 0.61 vs. 0.68 solo con el día | El régimen se explica con el GFS del mismo día |
 | Corrección lineal del sesgo diario | +0.004 en may/inicios de jun, −0.001 a −0.003 en fines de jun | Ayuda en periodos lejanos y empeora en el que se parece al test |
