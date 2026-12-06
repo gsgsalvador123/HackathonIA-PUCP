@@ -77,6 +77,7 @@ FOLDS = {
     'F3': ('20240516', '20240531', ['20240515', '20240601']),
     'G1': ('20240616', '20240630', []),       # train ≤ 31 may (15 días de separación, como el test)
     'G2': ('20240601', '20240614', []),       # train ≤ 16 may: otro periodo, misma separación (pesos del ensamble)
+    'G3': ('20240516', '20240531', []),       # train ≤ 30 abr: tercer periodo para validar cómo se ajustan los pesos
 }
 
 
@@ -95,4 +96,6 @@ def fold_masks(t, fold):
         trn &= day <= '20240531'
     if fold == 'G2':
         trn &= day <= '20240516'
+    if fold == 'G3':
+        trn &= day <= '20240430'
     return trn, val

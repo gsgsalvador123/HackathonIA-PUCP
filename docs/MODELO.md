@@ -95,6 +95,20 @@ F1 valida solo 1 día después del fin del train, pero el test empieza 2 días d
 - El mapa estático aprendible no memoriza la estación: quitarlo empeora −0.016 en G1.
 - Ajustar los pesos del ensamble con F1 + G1 da el mejor promedio entre ambos.
 
+### 5b. Pesos del ensamble con varios periodos (folds G2 y G3, 6 dic)
+
+F1 y G1 validan el mismo periodo (16–30 jun), así que los pesos del ensamble salían de 15 días. Agregamos dos periodos con la misma separación de 15 días: **G2** (validación 1–14 jun, train ≤ 16 may) y **G3** (validación 16–31 may, train ≤ 30 abr), y evaluamos dejando un periodo fuera:
+
+| Periodo evaluado (fuera de muestra) | Pesos de fines de junio | Pesos de otro periodo | Pesos de los otros dos periodos | Uniformes |
+|---|---|---|---|---|
+| 1–14 jun | 0.4536 | 0.4560 | **0.4611** | 0.4496 |
+| 16–31 may | 0.4124 | 0.4203 | **0.4197** | 0.4137 |
+| 16–30 jun | – | 0.4797–0.4823 | **0.4822** | 0.4814 |
+
+- Los pesos ajustados solo con fines de junio se especializan en ese periodo: en otro periodo rinden incluso menos que pesos uniformes, sobre todo en humedad.
+- Ajustarlos con varios periodos suma ~+0.007 fuera de muestra. El test (jul–ago) es un periodo no visto, así que el ensamble final ajusta los pesos con los tres periodos.
+- Por modelo, DilNet sin climatología (DBnc) es el más estable en los tres periodos; la red ligera con objetivo climatología (E5b) es la que más cae (0.30–0.36 en junio temprano).
+
 ## 6. Lo que aprendimos de la data
 
 - **Las simulaciones WRF arrancan cada día a las 00 UTC.** A esa hora el error del modelo es mínimo (0.6 en la suma de errores relativos) y crece con cada hora del día (1.9 a las 03 UTC, 2.4 a las 21 UTC): es la deriva de un pronóstico. Agregar el GFS de las 00 UTC no ayudó, porque la deriva es caótica.
