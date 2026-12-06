@@ -35,6 +35,7 @@ Bitácora técnica del modelo de RanchaAlerta, del starter (0.428) al ensamble a
 | + DilNet | red residual dilatada a resolución completa (mejor modelo individual y el más robusto) | 0.499 | **0.5096** |
 | + pesos F1 + G1 | pesos del ensamble ajustados también con el fold de distancia temporal | 0.497 (G1 0.462) | **0.5104** |
 | + pesos de T por hora | la combinación de modelos para la temperatura cambia con la hora UTC (validado con CV por días) | 0.499 (G1 0.465) | **0.5117** |
+| + DilNet con la secuencia diaria y DilNet sin climatología | la secuencia diaria del GFS (00…23 UTC) mejora la humedad dentro del ensamble, aunque sola rinde menos | 0.501 (G1 0.468) | **0.5131** |
 
 ## 3. Técnicas que funcionaron
 
@@ -120,6 +121,6 @@ Análisis del ensamble ENS-final8 sobre las validaciones F1 y G1 (scripts de an�
 
 ## 8. Estado actual y siguientes pasos
 
-- **Mejor envío (LB 0.51165):** ENS-final8 con pesos de T por hora (antes 0.51037). Cuatro familias de redes ligeras (E5b, S1w128, TBnc y SBnc, 10 semillas c/u), tres U-Net de base física (UBv, UB64m, UB64me60) y DilNet (6 semillas), con pesos por variable ajustados con F1 + G1. Pesa 97 MB en fp16.
+- **Mejor envío (LB 0.51310):** ENS-final9: ENS-final8 + DilNet con secuencia diaria (DBdia) + DilNet sin climatología (DBnc), con pesos de T por hora. Para quedar bajo 100 MB se bajaron semillas a los miembros de menos peso. Cuatro familias de redes ligeras (E5b, S1w128, TBnc y SBnc, 10 semillas c/u), tres U-Net de base física (UBv, UB64m, UB64me60) y DilNet (6 semillas), con pesos por variable ajustados con F1 + G1. Pesa 97 MB en fp16.
 - **Techo observado:** las variantes de DilNet y las nuevas familias suman +0.001 al ensamble. Para pasar de ~0.51 hace falta información nueva en la entrada, no más capacidad.
 - **Secuencia diaria, cerrada:** la cruda sobreajusta y la comprimida empata con DilNet. Las dos mejoran la humedad, pero el ensamble ya la captura: juntas suman +0.002 en F1, bajo el umbral. El código queda (`lags='dia'`, `ctx_dia`) por si se combina con otra idea.

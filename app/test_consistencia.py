@@ -19,7 +19,9 @@ def test_consistencia():
     m = Modelo(static=dict(np.load(RAIZ / 'data' / 'static.npz')), dev='cpu')
     idx = ck['idx']
     lo, hi = max(0, idx.min() - 12), idx.max() + 13           # contexto temporal alrededor
-    sel = [i for i in range(len(t)) if any(abs(i - j) <= 12 for j in idx)]
+    # días completos: los miembros con secuencia diaria usan las 24 h del día de cada muestra
+    dias = {t[i][:8] for i in idx}
+    sel = [i for i in range(len(t)) if t[i][:8] in dias or any(abs(i - j) <= 12 for j in idx)]
     P = m.predecir(X[sel], t[sel])
     pos = {i: k for k, i in enumerate(sel)}
     P = P[[pos[i] for i in idx]]
