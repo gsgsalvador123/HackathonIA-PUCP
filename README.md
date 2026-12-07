@@ -22,7 +22,7 @@ En la Cordillera Blanca, a la misma hora, un valle y una chacra en la puna puede
 
 ## El modelo
 
-- **Ensamble de CNN** con dos ramas: GFS grueso (17×13, horas t−2…t+1) y relieve fino (DEM, pendiente, orientación, TPI, climatología y base física a 3 km). Incluye una U-Net residual y redes ligeras, con pesos por variable.
+- **Ensamble de 60 CNN** con dos ramas: GFS grueso (17×13, horas t−2…t+1) y relieve fino (DEM, pendiente, orientación, TPI, climatología y base física a 3 km). Combina redes ligeras, DilNet (convoluciones dilatadas a resolución completa) y U-Net residuales, con pesos por variable. Un postproceso corrige el sesgo de julio por variable. El camino completo, lo que funcionó y lo que no está en [docs/MODELO.md](docs/MODELO.md).
 - **Validación** fuera de tiempo (16–30 jun, un día de separación) con la métrica oficial. Detalle de cada experimento en [experiments.md](experiments.md).
 - **Pesos** en `models/`: son los mismos que la submission final de Kaggle. `app/test_consistencia.py` verifica que el producto da las mismas predicciones (diferencia < 1e-3).
 - Código de entrenamiento: `src/` (harness de experimentos) y `train/submission_notebook.ipynb` (reproducible de punta a punta).
