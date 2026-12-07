@@ -155,7 +155,14 @@ En la simulación, cada fold tomó las EOF de **otros** folds:
 
 - RH, T y V ganan en los 4 folds. Cada patrón extra suma del orden de +0.0003 y λ = 0.75 queda cerca del óptimo (artifacts/logs/sesgo_eof5.txt).
 - Para elegir qué patrones medir se proyectó el sesgo medio de cada fold sobre las EOF del test. RH e3, T e4/e5 y V e4 casi no cargan sesgo, así que no se usan.
-- Candidatas: **C1** = RH {1, e1, e2} + T {1, a, e1, b} + V {e1, e2, e3} (cupo del 7 dic). **Cmax** = RH {1, e1, e2, e4, e5} + T {1, a, e1, e2, e3, b} + U {1, e1 … e4} + V {e1, e2, e3, e5} (cupo del 8 dic). Son las 2 finales: C1 es la robusta y Cmax la que usa más bases.
+**Ciclo diario del error (`'dh'`).** Es el mapa medio del error en cada hora evaluada menos el mapa medio del periodo, promediado en los 4 folds y guardado en `train/ajuste_eof.npz` (clave `'dh'`, 24 horas: entre horas evaluadas se interpola para el producto). Por construcción es ortogonal a la constante y a las EOF. En los periodos entrenados con un hueco antes de la validación (G1, G2, G3) el ciclo se repite (correlación 0.3–0.6 entre periodos); en F1, entrenado hasta un día antes, no aparece. Sumado a Cmax en la simulación (artifacts/scratch_specs_dh.py):
+
+| Cambio sobre Cmax (λ = 0.75) | Ganancia privada F1 / G1 / G2 / G3 | P(peor que Cmax) en F1 / G1 |
+|---|---|---|
+| T: e2 → dh | +0.0000 / +0.0005 / +0.0030 / +0.0016 | 0.35 / 0.00 |
+| T: e2 → dh y U: e3 → RH dh | +0.0001 / +0.0005 / +0.0059 / +0.0018 | 0.30 / 0.01 |
+
+- Candidatas: **C1** = RH {1, e1, e2} + T {1, a, e1, b} + V {e1, e2, e3} (cupo del 7 dic). **Cmax** = RH {1, e1, e2, e4, e5, dh} + T {1, a, e1, e3, b, dh} + U {1, e1, e2, e4} + V {e1, e2, e3, e5} (cupo del 8 dic; hasta el 7 dic a las 06:30 usaba T e2 y U e3 en lugar de las dos dh). Son las 2 finales: C1 es la robusta y Cmax la que usa más bases.
 
 ## 6. Lo que aprendimos de la data
 

@@ -159,14 +159,18 @@ Después de α se suma una corrección lineal por variable: P' = P + Σ c_k·ψ_
 
 Cada coeficiente sale de un envío de prueba al LB público: la predicción final más δ·ψ en una sola variable. Como RMSE₁² − RMSE₀² = 2δ·media(ψ·(P − Y)) + δ²·media(ψ²), el cambio de score da media(ψ·(P − Y)) en los días públicos. Con eso se resuelve el ajuste de mínimos cuadrados y se aplica solo una parte (λ = 0.75), porque los días públicos son una muestra.
 
-Antes se simuló en validación: en cada fold se sorteó un 30 % de días como "públicos", se ajustó ahí y se midió en el resto (las EOF de cada fold salían de los otros folds). Con estas bases la corrección ganó en los días no usados de los 4 folds. Las redes no cambian; el producto aplica las mismas constantes y patrones (`app/modelo.py`).""" + (2 * chr(10) + a.ajuste_nota if a.ajuste_nota else ''))
+Antes se simuló en validación: en cada fold se sorteó un 30 % de días como "públicos", se ajustó ahí y se midió en el resto (las EOF de cada fold salían de los otros folds). Con estas bases la corrección ganó en los días no usados de los 4 folds. Las redes no cambian; el producto aplica las mismas constantes y patrones (`app/modelo.py`).""" + (2 * chr(10) + "La base `'dh'` es el ciclo diario típico del error en validación: el mapa medio del error en cada hora evaluada menos el mapa medio del periodo, promediado en F1, G1, G2 y G3 (`train/ajuste_eof.npz`, clave `'dh'`). Entre horas evaluadas se interpola linealmente, para que el producto lo aplique en todas las horas." if any(k == 'dh' for cs in ajuste.values() for k in cs) else '') + (2 * chr(10) + a.ajuste_nota if a.ajuste_nota else ''))
         code('AJUSTE = ' + json.dumps(ajuste, ensure_ascii=False) + '   # {variable: {base: coeficiente}}; cálculo en artifacts/ajuste_sondas.py')
         if any(k[0] == 'e' for cs in ajuste.values() for k in cs):
             code("AJUSTE_EOF = np.load(os.path.join(ROOT, 'train', 'ajuste_eof.npz'))['eof']   # (4 variables, 5 patrones, 70, 35)")
         else:
             code('AJUSTE_EOF = None')
+        if any(k == 'dh' for cs in ajuste.values() for k in cs):
+            code("AJUSTE_DH = np.load(os.path.join(ROOT, 'train', 'ajuste_eof.npz'))['dh']   # (4 variables, 24 horas UTC, 70, 35)")
+        else:
+            code('AJUSTE_DH = None')
     else:
-        code('AJUSTE = None' + chr(10) + 'AJUSTE_EOF = None')
+        code('AJUSTE = None' + chr(10) + 'AJUSTE_EOF = None' + chr(10) + 'AJUSTE_DH = None')
     md('## 4. Pesos del producto (`models/`) y ensamble\n\nLos `state_dict` se guardan sin optimizador, con las convoluciones en int8 (escala fp16 por canal) y el resto en fp16, y **la predicción de test se hace con esos mismos pesos redondeados**: el producto (`app/modelo.py`) reproduce exactamente la submission (`app/test_consistencia.py`).')
     code("""if QUICK:
     MIEMBROS = {e: 1 for e in MIEMBROS}
@@ -174,7 +178,8 @@ MODELS = os.path.join(ROOT, 'models'); os.makedirs(MODELS, exist_ok=True)
 for f in os.listdir(MODELS):                       # quita pesos de un ensamble anterior
     if f.endswith('.pt') or f.startswith('stats_'):
         os.remove(os.path.join(MODELS, f))
-P, t_eval = exportar_y_predecir(MIEMBROS, PESOS, d, MODELS, ART, calib=CALIB, ajuste=AJUSTE, ajuste_eof=AJUSTE_EOF)""")
+P, t_eval = exportar_y_predecir(MIEMBROS, PESOS, d, MODELS, ART, calib=CALIB, ajuste=AJUSTE, ajuste_eof=AJUSTE_EOF,
+                               ajuste_dh=AJUSTE_DH)""")
     md('## 5. `submission.csv`')
     code("""sample = pd.read_csv(find('sample_submission.csv'))
 pos = {k: i for i, k in enumerate(t_eval)}

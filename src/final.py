@@ -67,12 +67,13 @@ def pesos_por_hora(pesos, miembros, horas):
     return M / np.where(tot > 0, tot, 1.0)
 
 
-def aplicar_ajuste(P, h, clim, dem, ajuste, eof=None, base=None):
+def aplicar_ajuste(P, h, clim, dem, ajuste, eof=None, base=None, dh=None):
     """Corrección lineal por variable después de α: P' = P + Σ_k c_k·ψ_k (los coeficientes salen de sondas del LB público).
     ψ: '1' constante · 'a' anomalía clim[h] − P · 'z' altura normalizada · 'lon' columna normalizada (oeste → este)
-    · 'lat' fila normalizada (sur → norte) · 'lon·z' producto de ambas · 'e1'…'e3' patrón EOF k de la variable
+    · 'lat' fila normalizada (sur → norte) · 'lon·z' producto de ambas · 'e1'…'e5' patrón EOF k de la variable
     (eof: (4, K, 70, 35), patrones del error diario en validación; models/ajuste_eof.npz)
-    · 'b' base física − P (base: (n, 70, 35, 4), GFS interpolado con T corregida por altura; ver base_ajuste).
+    · 'b' base física − P (base: (n, 70, 35, 4), GFS interpolado con T corregida por altura; ver base_ajuste)
+    · 'dh' ciclo diario típico del error en validación (dh: (4, 24, 70, 35) por hora UTC; entre horas evaluadas, interpolado).
     ajuste = {'RH': {'1': c, 'lon': c}, ...}. P: (n, 70, 35, 4) con RH ya recortada a [0, 100]."""
     V = ['RH', 'T', 'U', 'V']
     z = (dem - dem.mean()) / dem.std()
@@ -88,6 +89,8 @@ def aplicar_ajuste(P, h, clim, dem, ajuste, eof=None, base=None):
                 psi = clim[h][..., v] - P[..., v]
             elif k == 'b':
                 psi = np.asarray(base, np.float64)[..., v] - P[..., v]
+            elif k == 'dh':
+                psi = np.asarray(dh[v], np.float64)[np.asarray(h, int)]
             elif k[0] == 'e':
                 psi = np.asarray(eof[v, int(k[1:]) - 1], np.float64)
             else:
@@ -104,11 +107,12 @@ def base_ajuste(X, static, lapse):
 
 
 def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', seeds_desde=0, calib=None, ajuste=None,
-                        ajuste_eof=None):
+                        ajuste_eof=None, ajuste_dh=None):
     """miembros: {exp: n_semillas}; pesos: {exp: [wRH, wT, wU, wV]}. Devuelve (P_test_eval, times_eval).
     calib: [αRH, αT, αU, αV] opcional → P' = P + α·(C[h] − P), con C = climatología horaria del train completo
     (la del sample_submission). α sale de los denominadores públicos de la métrica (ver docs/MODELO.md).
-    ajuste: corrección lineal opcional después de α (ver aplicar_ajuste); ajuste_eof: (4, 3, 70, 35) si usa bases 'e1'…'e3'."""
+    ajuste: corrección lineal opcional después de α (ver aplicar_ajuste); ajuste_eof: (4, 5, 70, 35) si usa bases 'e1'…'e5';
+    ajuste_dh: (4, 24, 70, 35) si usa la base 'dh'. Ambos se guardan en models/ajuste_eof.npz."""
     # Inferencia en FP32 exacto: TF32 (activo por defecto en GPUs Ampere/Ada) difiere hasta ~0.01 de la CPU
     torch.backends.cudnn.allow_tf32 = False
     torch.backends.cuda.matmul.allow_tf32 = False
@@ -175,15 +179,17 @@ def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', se
                 lapse = fit_lapse(interp_to_wrf(d['Xtr'], make_grid(st_)), d['Ytr'], static_features(st_)['dz'])
                 Bte, Bchk = base_ajuste(d['Xte'][m_te], st_, lapse), base_ajuste(d['Xtr'][check_idx], st_, lapse)
                 conf['calibracion']['ajuste_lapse'] = dict(a=float(lapse['a']), gamma=float(lapse['gamma']))
-            Pte = aplicar_ajuste(Pte, hour(d['tte'][m_te]), C, dem, ajuste, ajuste_eof, Bte)
-            Pchk = aplicar_ajuste(Pchk, hour(d['ttr'][check_idx]), C, dem, ajuste, ajuste_eof, Bchk)
-            if ajuste_eof is not None:
-                np.savez(os.path.join(models_dir, 'ajuste_eof.npz'), eof=np.asarray(ajuste_eof, np.float32))
+            Pte = aplicar_ajuste(Pte, hour(d['tte'][m_te]), C, dem, ajuste, ajuste_eof, Bte, ajuste_dh)
+            Pchk = aplicar_ajuste(Pchk, hour(d['ttr'][check_idx]), C, dem, ajuste, ajuste_eof, Bchk, ajuste_dh)
+            extra = {k: np.asarray(x, np.float32) for k, x in (('eof', ajuste_eof), ('dh', ajuste_dh)) if x is not None}
+            if extra:
+                np.savez(os.path.join(models_dir, 'ajuste_eof.npz'), **extra)
                 conf['calibracion']['ajuste_eof'] = 'ajuste_eof.npz'
             conf['calibracion']['ajuste'] = {v: {k: float(c) for k, c in cs.items()} for v, cs in ajuste.items()}
             conf['calibracion']['nota_ajuste'] = ("después de alpha y del recorte de RH: P' = P + suma_k c_k * psi_k por variable; "
                                                   "psi: '1' constante, 'a' clim_ref[h] - P, 'z' DEM normalizado, 'lon' columna normalizada, "
-                                                  "'eK' patrón K de ajuste_eof.npz, 'b' base física (ajuste_lapse) - P")
+                                                  "'eK' patrón K de ajuste_eof.npz ('eof'), 'b' base física (ajuste_lapse) - P, "
+                                                  "'dh' ciclo diario del error de ajuste_eof.npz ('dh'[v][hora UTC])")
             print(f'ajuste por sondas: {ajuste}', flush=True)
     Pte[..., 0] = np.clip(Pte[..., 0], 0, 100); Pchk[..., 0] = np.clip(Pchk[..., 0], 0, 100)
     np.savez(os.path.join(models_dir, 'check_pred.npz'), P=Pchk, idx=check_idx, times=d['ttr'][check_idx])
