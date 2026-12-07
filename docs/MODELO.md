@@ -155,7 +155,7 @@ En la simulación, cada fold tomó las EOF de **otros** folds:
 
 - RH, T y V ganan en los 4 folds. Cada patrón extra suma del orden de +0.0003 y λ = 0.75 queda cerca del óptimo (artifacts/logs/sesgo_eof5.txt).
 - Para elegir qué patrones medir se proyectó el sesgo medio de cada fold sobre las EOF del test. RH e3, T e4/e5 y V e4 casi no cargan sesgo, así que no se usan.
-- Candidatas: **C1** = RH {1, e1, e2} + T {1, a, e1} + V {e1, e2, e3} (cupo del 7 dic). **Cmax** = RH {1, e1, e2, e4, e5} + T {1, a, e1, e2, e3, b} + U {1, e1 … e4} + V {e1, e2, e3, e5} (cupo del 8 dic). Son las 2 finales: C1 es la robusta y Cmax la que usa más bases.
+- Candidatas: **C1** = RH {1, e1, e2} + T {1, a, e1, b} + V {e1, e2, e3} (cupo del 7 dic). **Cmax** = RH {1, e1, e2, e4, e5} + T {1, a, e1, e2, e3, b} + U {1, e1 … e4} + V {e1, e2, e3, e5} (cupo del 8 dic). Son las 2 finales: C1 es la robusta y Cmax la que usa más bases.
 
 ## 6. Lo que aprendimos de la data
 
