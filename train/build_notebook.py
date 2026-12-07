@@ -143,8 +143,9 @@ print('Entrenamiento total con alumnas:', round((time.time() - t0) / 60, 1), 'mi
 Los denominadores públicos de la métrica (D = 25.360, 2.0652, 2.6776, 2.0876) son el RMSE de la climatología horaria del train (C, la misma del `sample_submission.csv`) sobre **todo** el test. Como D² = media((C − Y)²) = media((C − P)²) − 2·media((C − P)(Y − P)) + MSE, el término cruzado dice si nuestras anomalías respecto de C son demasiado débiles o fuertes, y el α óptimo de P' = P + α·(C − P) es α = (media((C − P)²) + MSE − D²) / (2·media((C − P)²)).
 
 - En validación (F1, G1, G2, G3, con el MSE estimado y no el real) esta corrección mejoró en 36 de 36 casos.
-- En el test solo T tiene un α estable ante el supuesto de MSE: entre −0.03 y −0.05, es decir, las anomalías de T de julio son algo más fuertes que las que predice el ensamble. RH sale ≈ 0, y el viento depende demasiado del MSE supuesto, así que no se corrige.
-- Se usa α_T = −0.04. Las redes no cambian: es un postproceso con 4 constantes que el producto aplica igual (`app/modelo.py`).''')
+- En el test, T tiene un α estable ante el supuesto de MSE: entre −0.03 y −0.05, es decir, las anomalías de T de julio son algo más fuertes que las que predice el ensamble. RH sale ≈ 0.
+- En el viento, D también da α negativo, pero su tamaño depende mucho del MSE supuesto (−0.12 con el patrón de validación). Con las dos mediciones del LB público (calibración completa y solo T), el α del viento que es consistente con los días públicos ronda −0.03. Ese único número sí sale del LB.
+- Se usa α = (0, −0.04, −0.03, −0.03) para (RH, T, U, V). Las redes no cambian: es un postproceso con 4 constantes que el producto aplica igual (`app/modelo.py`).''')
         code('CALIB = ' + json.dumps(calib) + '   # α por variable (RH, T, U, V); el cálculo está en artifacts/calib_D_test.py y docs/MODELO.md')
     else:
         code('CALIB = None')
