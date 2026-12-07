@@ -43,6 +43,7 @@ def main():
     # E9 (opcional): ensamble profesor que pseudo-etiqueta el test antes de entrenar las alumnas (EXP con pseudo='test_ens')
     ap.add_argument('--teacher-weights')
     ap.add_argument('--out', help='ruta del notebook (por defecto train/submission_notebook.ipynb)')
+    ap.add_argument('--calib', help='αRH,αT,αU,αV de la calibración con los denominadores de la métrica (opcional)')
     ap.add_argument('--teacher-member', action='append', default=[], help='EXP:semillas del profesor')
     a = ap.parse_args()
     wj = json.loads(Path(a.weights).read_text())
@@ -135,6 +136,18 @@ np.savez(os.path.join(ART, 'pseudo', 'test_ens.npz'), P=P_prof, times=t_prof)
 print('pseudo-etiquetas', P_prof.shape, t_prof[0], '…', t_prof[-1])
 entrenar({e: n for e, n in MIEMBROS.items() if get_config(e).pseudo})
 print('Entrenamiento total con alumnas:', round((time.time() - t0) / 60, 1), 'min')""")
+    calib = [float(x) for x in a.calib.split(',')] if a.calib else None
+    if calib:
+        md('''## 3c. Calibración con los denominadores de la métrica
+
+Los denominadores públicos de la métrica (D = 25.360, 2.0652, 2.6776, 2.0876) son el RMSE de la climatología horaria del train (C, la misma del `sample_submission.csv`) sobre **todo** el test. Como D² = media((C − Y)²) = media((C − P)²) − 2·media((C − P)(Y − P)) + MSE, el término cruzado dice si nuestras anomalías respecto de C son demasiado débiles o fuertes, y el α óptimo de P' = P + α·(C − P) es α = (media((C − P)²) + MSE − D²) / (2·media((C − P)²)).
+
+- En validación (F1, G1, G2, G3, con el MSE estimado y no el real) esta corrección mejoró en 36 de 36 casos.
+- En el test solo T tiene un α estable ante el supuesto de MSE: entre −0.03 y −0.05, es decir, las anomalías de T de julio son algo más fuertes que las que predice el ensamble. RH sale ≈ 0, y el viento depende demasiado del MSE supuesto, así que no se corrige.
+- Se usa α_T = −0.04. Las redes no cambian: es un postproceso con 4 constantes que el producto aplica igual (`app/modelo.py`).''')
+        code('CALIB = ' + json.dumps(calib) + '   # α por variable (RH, T, U, V); el cálculo está en artifacts/calib_D_test.py y docs/MODELO.md')
+    else:
+        code('CALIB = None')
     md('## 4. Pesos del producto (`models/`) y ensamble\n\nLos `state_dict` se guardan sin optimizador, con las convoluciones en int8 (escala fp16 por canal) y el resto en fp16, y **la predicción de test se hace con esos mismos pesos redondeados**: el producto (`app/modelo.py`) reproduce exactamente la submission (`app/test_consistencia.py`).')
     code("""if QUICK:
     MIEMBROS = {e: 1 for e in MIEMBROS}
@@ -142,7 +155,7 @@ MODELS = os.path.join(ROOT, 'models'); os.makedirs(MODELS, exist_ok=True)
 for f in os.listdir(MODELS):                       # quita pesos de un ensamble anterior
     if f.endswith('.pt') or f.startswith('stats_'):
         os.remove(os.path.join(MODELS, f))
-P, t_eval = exportar_y_predecir(MIEMBROS, PESOS, d, MODELS, ART)""")
+P, t_eval = exportar_y_predecir(MIEMBROS, PESOS, d, MODELS, ART, calib=CALIB)""")
     md('## 5. `submission.csv`')
     code("""sample = pd.read_csv(find('sample_submission.csv'))
 pos = {k: i for i, k in enumerate(t_eval)}

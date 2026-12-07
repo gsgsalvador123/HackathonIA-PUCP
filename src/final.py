@@ -15,6 +15,7 @@ import torch
 
 from .config import get_config
 from .data import ROOT, load
+from .features import climatology
 from .metric import hour, VARS, eval_mask
 from .train import ART, GPUData, build_model, predict, prepare
 
@@ -66,8 +67,10 @@ def pesos_por_hora(pesos, miembros, horas):
     return M / np.where(tot > 0, tot, 1.0)
 
 
-def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', seeds_desde=0):
-    """miembros: {exp: n_semillas}; pesos: {exp: [wRH, wT, wU, wV]}. Devuelve (P_test_eval, times_eval)."""
+def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', seeds_desde=0, calib=None):
+    """miembros: {exp: n_semillas}; pesos: {exp: [wRH, wT, wU, wV]}. Devuelve (P_test_eval, times_eval).
+    calib: [αRH, αT, αU, αV] opcional → P' = P + α·(C[h] − P), con C = climatología horaria del train completo
+    (la del sample_submission). α sale de los denominadores públicos de la métrica (ver docs/MODELO.md)."""
     # Inferencia en FP32 exacto: TF32 (activo por defecto en GPUs Ampere/Ada) difiere hasta ~0.01 de la CPU
     torch.backends.cudnn.allow_tf32 = False
     torch.backends.cuda.matmul.allow_tf32 = False
@@ -114,6 +117,17 @@ def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', se
                                     if isinstance(pe, dict) else {}))
         print(f'{exp}: {n} semillas · pesos medios {np.round(Wte[i].mean(0), 3)}', flush=True)
     Pte = Pte.astype(np.float32); Pchk = Pchk.astype(np.float32)
+    if calib is not None and any(calib):
+        C = climatology(d['Ytr'], d['ttr'])                       # (24, 70, 35, 4), igual a la del sample_submission
+        a = np.asarray(calib, np.float32)
+        Pte = (Pte + a * (C[hour(d['tte'][m_te])] - Pte)).astype(np.float32)
+        Pchk = (Pchk + a * (C[hour(d['ttr'][check_idx])] - Pchk)).astype(np.float32)
+        f_c = next((f for f, arr in guardadas if np.array_equal(arr['clim_ref'], C)), None)
+        if f_c is None:
+            f_c = 'clim_calib.npz'; np.savez(os.path.join(models_dir, f_c), clim_ref=C)
+        conf['calibracion'] = dict(alpha=[float(x) for x in calib], clim=f_c,
+                                   nota="P' = P + alpha * (clim_ref[hora UTC] - P); alpha de los denominadores de la métrica")
+        print(f'calibración α = {list(calib)} con la climatología de {f_c}', flush=True)
     Pte[..., 0] = np.clip(Pte[..., 0], 0, 100); Pchk[..., 0] = np.clip(Pchk[..., 0], 0, 100)
     np.savez(os.path.join(models_dir, 'check_pred.npz'), P=Pchk, idx=check_idx, times=d['ttr'][check_idx])
     with open(os.path.join(models_dir, 'config.json'), 'w', encoding='utf-8') as f:

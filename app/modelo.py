@@ -374,6 +374,10 @@ class Modelo:
         self.W = np.array([m['var_weights'] for m in self.config['members']], dtype=np.float64)   # (M, 4)
         # pesos de T por hora UTC (opcional): {hora: wT}
         self.T_hora = [{int(k): float(v) for k, v in m.get('t_hour_weights', {}).items()} for m in self.config['members']]
+        # calibración opcional: P' = P + α (C[h] − P), C = climatología horaria del train (como en src/final.py)
+        cal = self.config.get('calibracion')
+        self.alpha = np.asarray(cal['alpha'], np.float32) if cal else None
+        self.clim = np.load(models_dir / cal['clim'])['clim_ref'].astype(np.float32) if cal else None
 
     def pesos(self, times):
         """(M, n, 4) normalizados por hora y variable: igual que src/final.py:pesos_por_hora."""
@@ -393,6 +397,9 @@ class Modelo:
             if w.sum() > 0:
                 P = P + m.predecir(X, times) * w[:, None, None, :]
         P = np.asarray(P, dtype=np.float32)
+        if self.alpha is not None:
+            h = np.array([int(str(k)[-2:]) for k in times])
+            P = (P + self.alpha * (self.clim[h] - P)).astype(np.float32)
         P[..., 0] = np.clip(P[..., 0], 0, 100)
         return P
 

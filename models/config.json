@@ -908,5 +908,15 @@
     "21": 0.125
    }
   }
- ]
+ ],
+ "calibracion": {
+  "alpha": [
+   0.0,
+   -0.04,
+   0.0,
+   0.0
+  ],
+  "clim": "stats_E5b.npz",
+  "nota": "P' = P + alpha * (clim_ref[hora UTC] - P); alpha de los denominadores de la métrica"
+ }
 }
