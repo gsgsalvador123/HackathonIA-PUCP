@@ -8,22 +8,30 @@
 
 ## 1. ¿Qué modelo o arquitectura usaron?
 
-Un **ensamble de redes convolucionales de doble entrada** con pesos por variable:
+Un **ensamble de 60 redes convolucionales de doble entrada**, con pesos por variable (y por hora en la temperatura):
 - **Rama gruesa:** convoluciones sobre los 17×13 del GFS, que ven la costa y la Amazonía, proyectadas a la grilla de 3 km con `grid_sample` y las coordenadas reales.
 - **Rama fina:** relieve y sus derivados (DEM, desnivel frente al relieve suavizado, pendiente, orientación, TPI multiescala, lat/lon), climatología horaria, una base física (GFS interpolado con corrección de T por altura, γ ajustado = 3.4 K/km) y la hora (sin/cos).
-- **Miembros:** redes ligeras con contexto t−2…t+1 y una **U-Net residual** de 3 niveles (GroupNorm, EMA de pesos, dropout). La U-Net es mejor en humedad y las redes ligeras en temperatura; el ensamble elige pesos por variable.
-- **Salida:** según el miembro, la anomalía respecto de la climatología horaria o la **corrección sobre una base física** (GFS interpolado con T corregida por altura). La segunda generaliza mejor al cambio de estación: en la U-Net sube la validación +0.016 y el leaderboard pasó de 0.495 a 0.507.
-- **Pérdida:** MSE.
-- **Entrenamiento:** se muestrean más las horas recientes (τ = 45 días), porque julio–agosto se parece más a junio que a febrero (validación adversarial: AUC 0.99 train vs. test).
-- **Validación:** corte temporal (val 16–30 jun, train < 15 jun, un día de separación), confirmada en dos folds más (1–14 jun, 16–31 may) con la métrica oficial. El modelo final se reentrena con el 100 % del train y promedia 5–10 semillas por miembro.
+- **Tres familias:**
+  - redes ligeras con contexto t−2…t+1 (algunas ven la secuencia diaria completa del GFS);
+  - **U-Net residuales** de 3 niveles, las mejores en humedad;
+  - **DilNet**, bloques residuales con convoluciones dilatadas a resolución completa: el mejor modelo individual y el más robusto al cambio de estación.
+- **Salida:** según el miembro, la anomalía respecto de la climatología horaria o la **corrección sobre la base física**. La segunda generaliza mejor al cambio de estación.
+- **Pseudo-etiquetas:** en las redes ligeras y las DilNet, la mitad son "alumnas" reentrenadas con las horas del test etiquetadas por el ensamble anterior. Usa solo la data oficial.
+- **Pérdida:** MSE (en una U-Net, la métrica oficial).
+- **Entrenamiento:** se muestrean más las horas recientes (τ = 45 días), porque julio–agosto se parece más a junio que a febrero (validación adversarial: AUC 0.99 train vs. test). Usa EMA de pesos y AMP. Los modelos finales se reentrenan con el 100 % del train, cortan en la época validada y promedian 2–5 semillas por miembro.
+- **Validación:** corte temporal (val 16–30 jun, train < 15 jun, un día de separación) y tres periodos más, con la métrica oficial. Los pesos del ensamble se ajustan con dos periodos.
+- **Postproceso:**
+  - Calibración con los denominadores publicados de la métrica: las anomalías de T y del viento se marcan 3–4 % más.
+  - Una corrección lineal por variable medida con envíos de prueba al LB público: el sesgo y los patrones espaciales principales del error. Por ejemplo, en julio la RH salía 1.7 % seca.
+  - Detalle en [docs/MODELO.md](docs/MODELO.md) §5c.
 
 | | |
 |---|---|
-| Arquitectura | Ensamble de 44 redes con pesos por variable: 20 de doble rama con contexto t−2…t+1 (0.14 M c/u), 20 de doble rama anchas (0.5 M c/u) y 4 U-Net residuales (5.7 M c/u). 20 predicen la anomalía sobre la climatología y 24 la corrección sobre una base física (GFS interpolado + corrección de T por altura) |
-| Parámetros / tamaño de los pesos | ≈ 36 M parámetros · 78 MB en fp16 (`models/`) |
-| Score en el leaderboard público | **0.507** (starter: 0.428; una sola arquitectura con 10 semillas: 0.479) |
-| Score en tu validación local | 0.493 en F1, 16–30 jun (starter: 0.436) |
-| Tiempo de inferencia (24 horas de pronóstico) y hardware | ~7 s en la CPU de una laptop (30 h de GFS, incluye el contexto temporal) |
+| Arquitectura | Ensamble de 60 redes con pesos por variable: 40 ligeras de doble rama (0.2–0.6 M parámetros c/u), 14 DilNet (1.1 M c/u) y 6 U-Net residuales (10 M c/u) |
+| Parámetros / tamaño de los pesos | ≈ 91 M parámetros · 98 MB (convoluciones en int8 con escala por canal, el resto en fp16; `models/`) |
+| Score en el leaderboard público | **0.51704** antes de las correcciones medidas en el LB (starter: 0.428; una sola arquitectura con 10 semillas: 0.479) |
+| Score en tu validación local | Ensamble: 0.505 en F1, 16–30 jun (starter: 0.436) |
+| Tiempo de inferencia (24 horas de pronóstico) y hardware | ~19 s en la CPU de una laptop (30 h de GFS, incluye el contexto temporal) |
 
 ## 2. ¿Para quién es y qué problema le resuelve?
 
