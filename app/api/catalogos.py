@@ -41,38 +41,71 @@ CASERIOS = [
 # Plantillas. 'qu' (quechua de Áncash): deben ser escritas o validadas por un hablante nativo.
 # No se usa traducción automática. Mientras no estén validadas, se envía el castellano con aviso.
 PLANTILLAS_ES = {
-    'bienvenida': ('¡Hola! Soy *RanchaAlerta* 🌱🥔\nTe aviso cuándo el clima de *tu chacra* favorece la rancha '
-                   'y cuál es el mejor momento para fumigar.\n\nElige tu idioma:\n1️⃣ Castellano\n2️⃣ Runasimi'),
-    'consentimiento': ('Para darte avisos guardaremos tu número, la ubicación de tu chacra y tu variedad de papa. '
-                       'Solo se usan para estas alertas y para tu institución (Ley 29733). Tu número se guarda '
-                       'cifrado. Puedes darte de baja cuando quieras escribiendo *BAJA*.\n\n¿Aceptas? Responde *SI* o *NO*.'),
-    'ubicacion': ('📍 Envía la *ubicación de tu chacra* (clip 📎 → Ubicación) o escribe el número de tu caserío:\n{lista}'),
-    'fuera_dominio': 'Esa ubicación está fuera de la zona que cubrimos (Callejón de Huaylas). Intenta otra vez.',
-    'variedad': '¿Qué variedad sembraste?\n1️⃣ Yungay\n2️⃣ Canchán\n3️⃣ Única\n4️⃣ Nativa\n5️⃣ Otra',
-    'registrado': ('✅ ¡Listo! Tu chacra quedó registrada cerca de *{caserio}* ({altitud} m).\n\n{menu}'),
-    'menu': ('Responde con un número:\n1️⃣ Ya fumigué\n2️⃣ Vi rancha en mi chacra\n3️⃣ Recibir audio\n'
-             '4️⃣ Pronóstico de 3 días de mi chacra\nAYUDA · BAJA'),
-    'alerta': ('🥔 *RanchaAlerta* · {fecha}\nRiesgo de rancha en tu chacra: *{nivel}*\n{porque}\n\n{ventana}{helada}'
-               '\n_Índice de riesgo agronómico, no es un aviso meteorológico. Avisos oficiales: Senamhi._\n'
-               '_Siga la etiqueta del producto y a su técnico._'),
-    'ventana': '🕐 *Mejor momento para aplicar:* {bloques}\n',
-    'sin_ventana': '🕐 No hay un buen momento para aplicar en las próximas 72 h (viento, lluvia o humedad).\n',
-    'helada': '❄️ *Helada* posible el {texto}. Protege tus cultivos.\n',
-    'fumigue': '✅ Anotado: fumigaste hoy. Volvemos a contar el riesgo desde hoy.',
-    'vi_rancha': ('Gracias por avisar. Envía una *foto* de la hoja afectada para revisarla. '
-                  'Un técnico la confirmará.'),
-    'foto_recibida': ('📷 Foto recibida. Un técnico la revisará pronto.\nEl clima en tu chacra esta semana: '
-                      'riesgo *{nivel}*. _Diagnóstico orientativo: confírmelo con su técnico._'),
-    'audio': '🔊 Desde ahora te enviaremos también un audio con cada alerta.',
-    'pronostico': '📅 *Pronóstico de tu chacra* ({altitud} m)\n{dias}\n_Modelo RanchaAlerta 3 km sobre GFS._',
-    'ayuda': 'Soy RanchaAlerta. {menu}',
-    'baja': ('Te diste de baja ✅. Borramos tus datos personales. Si quieres volver, escribe HOLA.'),
-    'no_entendi': 'No entendí 🤔. {menu}',
-    'vecinal': ('⚠️ Se confirmó rancha a {dist} km de tu chacra y el viento de los próximos días sopla hacia tu '
-                'zona. Tu riesgo sube a *VIGILAR*. Revisa tus plantas.'),
+    # Registro (mensajes de sesión)
+    'reg_bienvenida': ('¡Hola! Soy *RanchaAlerta* 🌱\nTe aviso si viene *rancha* o *helada* a tu chacra, y cuándo '
+                       'conviene aplicar.\n¿En qué idioma prefieres?'),
+    'reg_nombre': 'Perfecto. ¿Cómo te llamas?',
+    'reg_ubicacion': ('Gracias, *{nombre}*. Ahora envíame la ubicación de tu chacra 📍\nToca 📎 → *Ubicación* → '
+                      '*Enviar tu ubicación actual* (estando en tu chacra).\n¿No estás en tu chacra? Escribe el nombre '
+                      'de tu caserío.'),
+    'reg_caserio_no_encontrado': ('No encontré el caserío *{texto}*. Prueba con otro nombre, por ejemplo: {ejemplos}. '
+                                  'O envíame la ubicación 📍.'),
+    'fuera_dominio': ('Esa ubicación está fuera de la zona que cubrimos (Callejón de Huaylas). Envíame otra ubicación '
+                      'o escribe el nombre de tu caserío.'),
+    'reg_confirma_chacra': 'Tu chacra está cerca de *{caserio}, {distrito}*, a unos *{altitud} m* de altura. ¿Es correcto?',
+    'reg_permiso': ('Para avisarte necesito tu permiso:\n• Guardaremos tu nombre, tu número y la ubicación de tu chacra.\n'
+                    '• Solo te escribiremos cuando cambie el riesgo.\n• Puedes pausar cuando quieras escribiendo '
+                    '*PAUSAR*.\n¿Aceptas?'),
+    'reg_no_acepta': 'Entendido, no guardamos tus datos. Si cambias de opinión, escríbenos cuando quieras 🙏',
+    'reg_listo': '✅ *¡Listo, {nombre}!* Ya estás registrado.\n{hoy}\nTe aviso solo si cambia el riesgo. Escribe *AYUDA* para ver opciones.',
+    'hoy': '*Hoy en tu chacra* · {lugar}, {altitud} m\n{emoji} Rancha: *{nivel}*{tendencia}\n{helada}',
+    # Alertas (plantillas aprobadas por Meta fuera de la ventana de 24 h)
+    'alerta_rancha_sube': '{emoji} *Rancha: riesgo {nivel}* ⬆️\nLa humedad y la lluvia de estos días favorecen la rancha en tu chacra.',
+    'alerta_rancha_ventana': ('🕖 *Mejor momento para aplicar:* {dia}, de {ini} a {fin}. Sin lluvia y con poco viento.\n'
+                              'Para saber qué producto usar, consulta a tu técnico.'),
+    'alerta_rancha_sin_ventana': ('{emoji} *Rancha: riesgo {nivel}*\n⚠️ En los próximos 2 días *no hay un buen momento para '
+                                  'aplicar*: habrá lluvia o mucho viento casi todo el tiempo.\nTe aviso apenas haya una '
+                                  'ventana. Mientras tanto, revisa tus plantas.'),
+    'ventana_disponible': ('🟢 *Ya hay un buen momento para aplicar*\n*{dia}, de {ini} a {fin}.* Sin lluvia y con poco '
+                           'viento.\nEl riesgo de rancha sigue {emoji} {nivel}.'),
+    'rancha_baja': '🟢 *Rancha: riesgo BAJO*\nEl clima de estos días ya no favorece la rancha en tu chacra. Te aviso si cambia.',
+    'alerta_helada': ('❄️ *Helada esta noche* · {emoji} {nivel}\nMínima en tu chacra: *{tmin} °C a las {hora}*.\n'
+                      '*Protege tu cultivo antes de las 6 p. m.* Pregunta a tu técnico cuál es la mejor forma.'),
+    'alerta_vecinal': ('⚠️ *Rancha confirmada cerca de tu chacra*\nUna técnica de la Agencia Agraria *confirmó rancha* a '
+                       'unos *{dist} km*. El viento sopla hacia tu chacra.\n*Revisa tus plantas hoy.* Si ves manchas '
+                       'oscuras en las hojas, avisa con *FOTO*.'),
+    # Consultas y comandos
+    'pronostico': '📅 *Tu chacra · próximos 3 días*\n{lugar} · {altitud} m\n{dias}',
+    'foto_pedir': '📸 Envíame una foto de las hojas o tallos que ves dañados.\nMejor con luz de día y de cerca.',
+    'foto_recibida': ('📥 *Recibí tu foto.* {tecnico}, tu técnica, la revisará y te responderá.\nGracias, así ayudas '
+                      'a avisar a tus vecinos.'),
+    'foto_validada': '🔎 *{tecnico}, tu técnica, revisó tu foto*\n{resultado}{visita}\n{tecnico_completo} · {agencia}',
+    'foto_sin_respuesta': ('⏳ {tecnico} todavía no revisa tu foto. Si ves que la mancha avanza, llámala.'),
+    'ayuda': ('*¿Qué necesitas?* Responde con el número:\n1️⃣ Riesgo de hoy\n2️⃣ Pronóstico de 3 días\n'
+              '3️⃣ Enviar foto de mi chacra\n4️⃣ Hablar con mi técnico\n5️⃣ Pausar alertas'),
+    'productos': ('Sobre productos y dosis, *solo tu técnico puede recomendarte*. Yo te aviso el riesgo y el mejor '
+                  'momento para aplicar. ¿Qué quieres hacer?'),
+    'no_entiende_1': 'Disculpa, no entendí 🙏 Responde con el número: *1* Riesgo de hoy · *2* Pronóstico · *4* Hablar con técnico',
+    'derivar_tecnico': 'Te comunico con *{tecnico}, tu técnica*. Te escribirá pronto.\n✅ Solicitud enviada a {tecnico_completo} · {hora}',
+    'pausar': '⏸️ *Alertas pausadas*\nNo te escribiremos hasta que vuelvas. Escribe *ACTIVAR* cuando quieras.',
+    'activar': '▶️ *Alertas activadas*\n{hoy}\nTe aviso si cambia.',
+    'fuera_servicio': ('⚠️ *Tenemos un problema técnico*\nNo podemos darte el pronóstico ahora.\nSi es urgente, llama a '
+                       'tu técnica: *{tecnico_completo}* · {agencia}\nTe avisaremos apenas volvamos. Disculpa.'),
+    'de_vuelta': '✅ *Ya volvimos*\n{hoy}',
+    'quechua': '🔊 Desde ahora cada mensaje llegará también con una nota de voz en runasimi.',
+    'fumigue': '✅ Anotado: aplicaste hoy. Volvemos a contar el riesgo desde hoy.',
+    'sin_corrida': 'Todavía no tengo el pronóstico de hoy. Te aviso apenas esté listo.',
+    'baja': 'Te diste de baja ✅. Borramos tus datos personales. Si quieres volver, escribe HOLA.',
 }
-NIVEL_EMOJI = {'APLICAR': '🔴 ALTO · conviene aplicar', 'VIGILAR': '🟠 MEDIO · vigila tu chacra',
-               'NO HACE FALTA': '🟢 BAJO · no hace falta aplicar'}
+# Técnica de campo de la demo (ficticia). En producción sale del usuario técnico de la institución.
+TECNICO_DEMO = dict(nombre='Ing. Rosa Quispe', corto='Rosa', agencia='Agencia Agraria Carhuaz', telefono='+51 943 000 000')
+PIE_SENAMHI = 'Índice agronómico. Avisos oficiales: SENAMHI'
+PIE_AYUDA = 'También: HOY · PRONÓSTICO · FOTO · TÉCNICO · PAUSAR · QUECHUA'
+PIE_VECINAL = 'Por privacidad, no mostramos de quién es la chacra.'
+NIVEL_RANCHA = {'APLICAR': 'ALTO', 'VIGILAR': 'MEDIO', 'NO HACE FALTA': 'BAJO'}
+NIVEL_HELADA = {'ALERTA': 'ALTO', 'VIGILANCIA': 'MEDIO'}
+EMOJI = {'ALTO': '🔴', 'MEDIO': '🟡', 'BAJO': '🟢'}
+NIVEL_EMOJI = {k: f'{EMOJI[v]} {v}' for k, v in NIVEL_RANCHA.items()}
 
 # Agricultores y parcelas FICTICIOS de la demo (teléfonos de prueba +51 900 000 1xx, no reales).
 # (nombre, teléfono, idioma, caserío, desplazamiento lat, desplazamiento lon, variedad)

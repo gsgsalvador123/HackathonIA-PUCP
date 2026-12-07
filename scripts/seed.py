@@ -35,7 +35,7 @@ db.add(inst); db.flush()
 cred = []
 for email, nombre, rol, ins in [('superadmin@ranchaalerta.local', 'Superadmin', 'superadmin', None),
                                 ('admin@asociacion.local', 'Coordinadora de la asociación', 'admin', inst.id),
-                                ('tecnico@asociacion.local', 'Técnico de campo', 'tecnico', inst.id)]:
+                                ('tecnico@asociacion.local', 'Ing. Rosa Quispe', 'tecnico', inst.id)]:
     pw = secrets.token_urlsafe(9) + '7a'
     db.add(UsuarioPanel(email=email, nombre=nombre, rol=rol, password_hash=hash_password(pw), institucion_id=ins))
     cred.append(f'{rol:11s} {email:32s} {pw}')

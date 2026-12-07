@@ -152,6 +152,8 @@ def cliente():
 
 
 def _login(c):
+    if c.get('/api/auth/me').status_code == 200:      # la sesión ya está abierta (evita el límite de intentos)
+        return
     from api.settings import DATA_DIR                  # credenciales de la BD que usa la API (la de pruebas)
     cred = (DATA_DIR / 'CREDENCIALES_DEMO.txt').read_text(encoding='utf-8').split('\n')[1:]
     adm = [l.split() for l in cred if l.startswith('admin')][0]
@@ -164,17 +166,80 @@ def test_csrf_y_auth(cliente):
     assert cliente.get('/api/kpis').status_code in (401, 200)
 
 
-def test_webhook_registro_completo(cliente):
-    tel = '+51 900 123 4' + str(np.random.randint(10, 99))
-    for texto in ['Hola', '1', 'SI']:
-        r = cliente.post('/api/webhook/whatsapp', data={'From': f'whatsapp:{tel}', 'Body': texto})
-        assert r.status_code == 200
-    cliente.post('/api/webhook/whatsapp', data={'From': f'whatsapp:{tel}', 'Body': '', 'Latitude': '-9.28', 'Longitude': '-77.64'})
-    r = cliente.post('/api/webhook/whatsapp', data={'From': f'whatsapp:{tel}', 'Body': '2'})
+def _wa(cliente, tel, texto='', **kw):
+    data = {'From': f'whatsapp:{tel}', 'Body': texto}
+    if 'lat' in kw:
+        data.update(Latitude=str(kw['lat']), Longitude=str(kw['lon']))
+    r = cliente.post('/api/webhook/whatsapp', data=data)
     assert r.status_code == 200
+
+
+def test_webhook_registro_completo(cliente):
+    # Orden del documento de diseño: idioma → nombre → ubicación → confirmación → permiso
+    tel = '+51 900 123 4' + str(np.random.randint(10, 99))
+    for texto in ['Hola', '1', 'María Pérez']:
+        _wa(cliente, tel, texto)
+    _wa(cliente, tel, lat=-9.28, lon=-77.64)
+    _wa(cliente, tel, 'Sí, es correcto')
+    _wa(cliente, tel, 'Acepto')
     _login(cliente)
     conv = cliente.get('/api/simulador/conversacion', params={'telefono': tel}).json()
-    assert any('registrada' in m['texto'] for m in conv if m['dir'] == 'out')
+    salida = [m for m in conv if m['dir'] == 'out']
+    claves = [m['clave'] for m in salida]
+    assert claves == ['reg_bienvenida', 'reg_nombre', 'reg_ubicacion', 'reg_confirma_chacra', 'reg_permiso',
+                      'reg_listo']
+    assert salida[0]['extra']['botones'] == ['Español', 'Runasimi']
+    assert 'Listo, María' in salida[-1]['texto'] and 'Rancha' in salida[-1]['texto']
+    assert salida[-1]['extra']['pie'].startswith('Índice agronómico')
+    img = salida[-1]['extra'].get('imagen')
+    assert img and cliente.get(img).headers['content-type'] == 'image/png'
+    assert cliente.get('/api/media/..%2F..%2Fsecreto.png').status_code == 404
+
+
+def test_bot_menu_y_derivacion(cliente):
+    tel = '+51 900 222 3' + str(np.random.randint(10, 99))
+    for texto in ['Hola', '1', 'Pedro', 'Carhuaz', 'SI', 'ACEPTO']:
+        _wa(cliente, tel, texto)
+    for texto in ['2', '¿Qué producto le echo?', 'PAUSAR', 'HOY', 'ACTIVAR', 'asdf', 'qwerty']:
+        _wa(cliente, tel, texto)
+    _login(cliente)
+    conv = cliente.get('/api/simulador/conversacion', params={'telefono': tel}).json()
+    claves = [m['clave'] for m in conv if m['dir'] == 'out'][6:]
+    assert claves == ['pronostico', 'productos', 'pausar', 'pausar', 'activar', 'no_entiende_1', 'derivar_tecnico']
+    deriv = [m for m in conv if m['clave'] == 'derivar_tecnico'][0]
+    assert 'Rosa' in deriv['texto'] and deriv['extra']['llamar']
+    # Avisos que el sistema envía solo: rancha, helada y vecinal, con imagen y pie
+    for tipo in ['rancha', 'helada', 'vecinal']:
+        r = cliente.post('/api/simulador/escenario', json={'telefono': tel, 'tipo': tipo}, headers={'X-RA-CSRF': '1'})
+        assert r.status_code == 200, r.text
+    conv = cliente.get('/api/simulador/conversacion', params={'telefono': tel}).json()
+    ult = [m for m in conv if m['dir'] == 'out'][-3:]
+    assert [m['clave'] for m in ult][1:] == ['alerta_helada', 'alerta_vecinal']
+    assert all(m['extra'].get('imagen') for m in ult)
+
+
+def test_bot_fuera_de_servicio(cliente):
+    tel = '+51 900 333 4' + str(np.random.randint(10, 99))
+    for texto in ['Hola', '1', 'Ana', 'Marcará', 'SI', 'ACEPTO']:
+        _wa(cliente, tel, texto)
+    _login(cliente)
+    h = {'X-RA-CSRF': '1'}
+    assert cliente.post('/api/simulador/escenario', json={'telefono': tel, 'tipo': 'fuera_servicio'},
+                        headers=h).status_code == 200
+    assert cliente.post('/api/simulador/escenario', json={'telefono': tel, 'tipo': 'de_vuelta'},
+                        headers=h).status_code == 200
+    conv = cliente.get('/api/simulador/conversacion', params={'telefono': tel}).json()
+    claves = [m['clave'] for m in conv if m['dir'] == 'out']
+    assert claves[-2:] == ['fuera_servicio', 'de_vuelta']
+
+
+def test_silencio_nocturno():
+    from api.bot import en_silencio
+    from api.pipeline import LIMA
+    assert en_silencio(datetime(2026, 12, 7, 22, 0, tzinfo=LIMA))
+    assert en_silencio(datetime(2026, 12, 7, 5, 59, tzinfo=LIMA))
+    assert not en_silencio(datetime(2026, 12, 7, 6, 0, tzinfo=LIMA))
+    assert not en_silencio(datetime(2026, 12, 7, 16, 30, tzinfo=LIMA))
 
 
 def test_comparador(cliente):

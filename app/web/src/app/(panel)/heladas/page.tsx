@@ -4,11 +4,11 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { api, type Heladas, type Meta, type Parcela } from '@/lib/api';
-import { Cargando, Nota } from '@/components/ui';
+import { Cargando, Hero, Nota } from '@/components/ui';
 
 const Mapa = dynamic(() => import('@/components/Mapa'), { ssr: false, loading: () => <Cargando texto="Cargando el mapa" /> });
 
-const color = (t: number | null | undefined) => t == null ? '#8290A8' : t <= 0 ? '#A78BFA' : t <= 2 ? '#5EEAD4' : '#4A5670';
+const color = (t: number | null | undefined) => t == null ? '#8696A0' : t <= 0 ? '#1565C0' : t <= 2 ? '#A9C7E8' : '#8696A0';
 
 export default function PaginaHeladas() {
   const [h, setH] = useState<Heladas | null>(null);
@@ -27,7 +27,13 @@ export default function PaginaHeladas() {
   const enAlerta = h.chacras.filter((c) => c.noches[noche]?.nivel === 'ALERTA').length;
   const enVigilancia = h.chacras.filter((c) => c.noches[noche]?.nivel === 'VIGILANCIA').length;
 
+  const fria = [...h.chacras].sort((a, b) => (a.noches[noche]?.tmin ?? 99) - (b.noches[noche]?.tmin ?? 99))[0];
   return (
+    <div className="space-y-5">
+    <Hero cifra={enAlerta + enVigilancia} titulo={enAlerta + enVigilancia === 1 ? 'chacra con posible helada esta noche' : 'chacras con posible helada esta noche'}
+      texto={`La más fría: ${fria?.nombre ?? '—'} (${fria?.noches[noche]?.tmin?.toFixed(1) ?? '—'} °C). El bot avisa solo a las 4:30 p. m. con la plantilla ALERTA_HELADA.`}>
+      <Link href="/simulador" className="boton-lima">Ver mensaje</Link>
+    </Hero>
     <div className="grid gap-5 xl:grid-cols-[1fr_420px]">
       <section className="space-y-3">
         <div className="flex flex-wrap items-end gap-3">
@@ -35,10 +41,9 @@ export default function PaginaHeladas() {
             <h1>Heladas</h1>
             <p className="text-puna">Temperatura mínima de cada noche, de 18:00 a 08:00, a 3 km.</p>
           </div>
-          <div className="inline-flex rounded border border-puna-linea bg-papel p-0.5">
+          <div className="flex gap-2 overflow-x-auto">
             {h.noches.map((x) => (
-              <button key={x.indice} onClick={() => setNoche(x.indice)} aria-pressed={noche === x.indice}
-                className={`rounded-[3px] px-3 py-1.5 font-rotulo text-[15px] ${noche === x.indice ? 'bg-curva text-nieve font-semibold' : 'text-puna hover:text-tinta'}`}>
+              <button key={x.indice} onClick={() => setNoche(x.indice)} aria-pressed={noche === x.indice} className="filtro shrink-0">
                 {x.etiqueta.replace('Noche del ', '')}
               </button>
             ))}
@@ -91,8 +96,9 @@ export default function PaginaHeladas() {
             </tbody>
           </table>
         </section>
-        <Nota>En la temporada seca (mayo a setiembre) las heladas son el riesgo principal. Las alertas de helada se envían junto con la de rancha.</Nota>
+        <Nota>En la temporada seca (mayo a setiembre) las heladas son el riesgo principal. El aviso de helada sale a las 4:30 p. m., antes de que caiga la temperatura; entre las 9 p. m. y las 6 a. m. el bot no escribe.</Nota>
       </aside>
+    </div>
     </div>
   );
 }
