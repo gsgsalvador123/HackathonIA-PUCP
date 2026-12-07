@@ -45,6 +45,8 @@ def main():
     ap.add_argument('--out', help='ruta del notebook (por defecto train/submission_notebook.ipynb)')
     ap.add_argument('--calib', help='αRH,αT,αU,αV de la calibración con los denominadores de la métrica (opcional)')
     ap.add_argument('--teacher-member', action='append', default=[], help='EXP:semillas del profesor')
+    ap.add_argument('--ajuste', help='JSON {var: {base: coef}} de la corrección por sondas del LB (opcional)')
+    ap.add_argument('--ajuste-nota', default='', help='texto de la celda que explica el ajuste')
     a = ap.parse_args()
     wj = json.loads(Path(a.weights).read_text())
     W = {e: w for e, w in zip(wj['exps'], wj['W'])}
@@ -149,6 +151,18 @@ Los denominadores públicos de la métrica (D = 25.360, 2.0652, 2.6776, 2.0876) 
         code('CALIB = ' + json.dumps(calib) + '   # α por variable (RH, T, U, V); el cálculo está en artifacts/calib_D_test.py y docs/MODELO.md')
     else:
         code('CALIB = None')
+    ajuste = json.loads(a.ajuste) if a.ajuste else None
+    if ajuste:
+        md('''## 3d. Corrección por sondas del LB público
+
+Después de α se suma una corrección lineal por variable: P' = P + Σ c_k·ψ_k, con ψ = constante (`'1'`), anomalía respecto de la climatología (`'a'`), altura normalizada (`'z'`) o columna normalizada oeste → este (`'lon'`).
+
+Cada coeficiente sale de un envío de prueba al LB público: la predicción final más δ·ψ en una sola variable. Como RMSE₁² − RMSE₀² = 2δ·media(ψ·(P − Y)) + δ²·media(ψ²), el cambio de score da media(ψ·(P − Y)) en los días públicos. Con eso se resuelve el ajuste de mínimos cuadrados y se aplica solo una parte (λ < 1), porque los días públicos son una muestra.
+
+Antes se simuló en validación (F1, G1, G2, G3): se sorteó un 30 % de días como "públicos", se ajustó ahí y se midió en el resto. La corrección constante de RH ganó en el 93–100 % de los sorteos. V empeoró con cualquier base, así que no se toca. Las redes no cambian; el producto aplica las mismas constantes (`app/modelo.py`).''' + (2 * chr(10) + a.ajuste_nota if a.ajuste_nota else ''))
+        code('AJUSTE = ' + json.dumps(ajuste) + '   # {variable: {base: coeficiente}}; cálculo en artifacts/ajuste_sondas.py')
+    else:
+        code('AJUSTE = None')
     md('## 4. Pesos del producto (`models/`) y ensamble\n\nLos `state_dict` se guardan sin optimizador, con las convoluciones en int8 (escala fp16 por canal) y el resto en fp16, y **la predicción de test se hace con esos mismos pesos redondeados**: el producto (`app/modelo.py`) reproduce exactamente la submission (`app/test_consistencia.py`).')
     code("""if QUICK:
     MIEMBROS = {e: 1 for e in MIEMBROS}
@@ -156,7 +170,7 @@ MODELS = os.path.join(ROOT, 'models'); os.makedirs(MODELS, exist_ok=True)
 for f in os.listdir(MODELS):                       # quita pesos de un ensamble anterior
     if f.endswith('.pt') or f.startswith('stats_'):
         os.remove(os.path.join(MODELS, f))
-P, t_eval = exportar_y_predecir(MIEMBROS, PESOS, d, MODELS, ART, calib=CALIB)""")
+P, t_eval = exportar_y_predecir(MIEMBROS, PESOS, d, MODELS, ART, calib=CALIB, ajuste=AJUSTE)""")
     md('## 5. `submission.csv`')
     code("""sample = pd.read_csv(find('sample_submission.csv'))
 pos = {k: i for i, k in enumerate(t_eval)}

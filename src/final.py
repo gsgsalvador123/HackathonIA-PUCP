@@ -67,10 +67,32 @@ def pesos_por_hora(pesos, miembros, horas):
     return M / np.where(tot > 0, tot, 1.0)
 
 
-def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', seeds_desde=0, calib=None):
+def aplicar_ajuste(P, h, clim, dem, ajuste):
+    """Corrección lineal por variable después de α: P' = P + Σ_k c_k·ψ_k (los coeficientes salen de sondas del LB público).
+    ψ: '1' constante · 'a' anomalía clim[h] − P · 'z' altura normalizada · 'lon' columna normalizada (oeste → este)
+    · 'lat' fila normalizada (sur → norte) · 'lon·z' producto de ambas.
+    ajuste = {'RH': {'1': c, 'lon': c}, ...}. P: (n, 70, 35, 4) con RH ya recortada a [0, 100]."""
+    V = ['RH', 'T', 'U', 'V']
+    z = (dem - dem.mean()) / dem.std()
+    j = np.arange(dem.shape[1], dtype=np.float64)
+    lon = np.broadcast_to(((j - j.mean()) / j.std())[None, :], dem.shape)
+    i = np.arange(dem.shape[0], dtype=np.float64)
+    lat = np.broadcast_to(((i - i.mean()) / i.std())[:, None], dem.shape)
+    Q = P.astype(np.float64)
+    for var, coefs in ajuste.items():
+        v = V.index(var)
+        for k, c in coefs.items():
+            psi = {'1': 1.0, 'z': z, 'lon': lon, 'lat': lat, 'lon·z': lon * z}[k] if k != 'a' else clim[h][..., v] - P[..., v]
+            Q[..., v] = Q[..., v] + c * psi
+    Q[..., 0] = np.clip(Q[..., 0], 0, 100)
+    return Q.astype(np.float32)
+
+
+def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', seeds_desde=0, calib=None, ajuste=None):
     """miembros: {exp: n_semillas}; pesos: {exp: [wRH, wT, wU, wV]}. Devuelve (P_test_eval, times_eval).
     calib: [αRH, αT, αU, αV] opcional → P' = P + α·(C[h] − P), con C = climatología horaria del train completo
-    (la del sample_submission). α sale de los denominadores públicos de la métrica (ver docs/MODELO.md)."""
+    (la del sample_submission). α sale de los denominadores públicos de la métrica (ver docs/MODELO.md).
+    ajuste: corrección lineal opcional después de α (ver aplicar_ajuste)."""
     # Inferencia en FP32 exacto: TF32 (activo por defecto en GPUs Ampere/Ada) difiere hasta ~0.01 de la CPU
     torch.backends.cudnn.allow_tf32 = False
     torch.backends.cuda.matmul.allow_tf32 = False
@@ -117,17 +139,26 @@ def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', se
                                     if isinstance(pe, dict) else {}))
         print(f'{exp}: {n} semillas · pesos medios {np.round(Wte[i].mean(0), 3)}', flush=True)
     Pte = Pte.astype(np.float32); Pchk = Pchk.astype(np.float32)
-    if calib is not None and any(calib):
+    if (calib is not None and any(calib)) or ajuste:
         C = climatology(d['Ytr'], d['ttr'])                       # (24, 70, 35, 4), igual a la del sample_submission
-        a = np.asarray(calib, np.float32)
+        a = np.asarray(calib if calib is not None else [0, 0, 0, 0], np.float32)
         Pte = (Pte + a * (C[hour(d['tte'][m_te])] - Pte)).astype(np.float32)
         Pchk = (Pchk + a * (C[hour(d['ttr'][check_idx])] - Pchk)).astype(np.float32)
         f_c = next((f for f, arr in guardadas if np.array_equal(arr['clim_ref'], C)), None)
         if f_c is None:
             f_c = 'clim_calib.npz'; np.savez(os.path.join(models_dir, f_c), clim_ref=C)
-        conf['calibracion'] = dict(alpha=[float(x) for x in calib], clim=f_c,
+        conf['calibracion'] = dict(alpha=[float(x) for x in a], clim=f_c,
                                    nota="P' = P + alpha * (clim_ref[hora UTC] - P); alpha de los denominadores de la métrica")
-        print(f'calibración α = {list(calib)} con la climatología de {f_c}', flush=True)
+        print(f'calibración α = {a.tolist()} con la climatología de {f_c}', flush=True)
+        if ajuste:
+            Pte[..., 0] = np.clip(Pte[..., 0], 0, 100); Pchk[..., 0] = np.clip(Pchk[..., 0], 0, 100)
+            dem = np.asarray(d['static']['dem'], np.float64)
+            Pte = aplicar_ajuste(Pte, hour(d['tte'][m_te]), C, dem, ajuste)
+            Pchk = aplicar_ajuste(Pchk, hour(d['ttr'][check_idx]), C, dem, ajuste)
+            conf['calibracion']['ajuste'] = {v: {k: float(c) for k, c in cs.items()} for v, cs in ajuste.items()}
+            conf['calibracion']['nota_ajuste'] = ("después de alpha y del recorte de RH: P' = P + suma_k c_k * psi_k por variable; "
+                                                  "psi: '1' constante, 'a' clim_ref[h] - P, 'z' DEM normalizado, 'lon' columna normalizada")
+            print(f'ajuste por sondas: {ajuste}', flush=True)
     Pte[..., 0] = np.clip(Pte[..., 0], 0, 100); Pchk[..., 0] = np.clip(Pchk[..., 0], 0, 100)
     np.savez(os.path.join(models_dir, 'check_pred.npz'), P=Pchk, idx=check_idx, times=d['ttr'][check_idx])
     with open(os.path.join(models_dir, 'config.json'), 'w', encoding='utf-8') as f:

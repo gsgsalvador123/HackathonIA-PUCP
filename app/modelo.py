@@ -378,6 +378,8 @@ class Modelo:
         cal = self.config.get('calibracion')
         self.alpha = np.asarray(cal['alpha'], np.float32) if cal else None
         self.clim = np.load(models_dir / cal['clim'])['clim_ref'].astype(np.float32) if cal else None
+        # corrección lineal opcional después de α (src/final.py:aplicar_ajuste): P' = P + Σ c_k ψ_k por variable
+        self.ajuste = (cal or {}).get('ajuste')
 
     def pesos(self, times):
         """(M, n, 4) normalizados por hora y variable: igual que src/final.py:pesos_por_hora."""
@@ -400,8 +402,29 @@ class Modelo:
         if self.alpha is not None:
             h = np.array([int(str(k)[-2:]) for k in times])
             P = (P + self.alpha * (self.clim[h] - P)).astype(np.float32)
+            if self.ajuste:
+                P[..., 0] = np.clip(P[..., 0], 0, 100)
+                P = aplicar_ajuste(P, h, self.clim, np.asarray(self.static['dem'], np.float64), self.ajuste)
         P[..., 0] = np.clip(P[..., 0], 0, 100)
         return P
+
+
+def aplicar_ajuste(P, h, clim, dem, ajuste):
+    """Igual que src/final.py:aplicar_ajuste. ψ: '1' constante · 'a' clim[h] − P · 'z' altura normalizada · 'lon' columna normalizada."""
+    V = ['RH', 'T', 'U', 'V']
+    z = (dem - dem.mean()) / dem.std()
+    j = np.arange(dem.shape[1], dtype=np.float64)
+    lon = np.broadcast_to(((j - j.mean()) / j.std())[None, :], dem.shape)
+    i = np.arange(dem.shape[0], dtype=np.float64)
+    lat = np.broadcast_to(((i - i.mean()) / i.std())[:, None], dem.shape)
+    Q = P.astype(np.float64)
+    for var, coefs in ajuste.items():
+        v = V.index(var)
+        for k, c in coefs.items():
+            psi = {'1': 1.0, 'z': z, 'lon': lon, 'lat': lat, 'lon·z': lon * z}[k] if k != 'a' else clim[h][..., v] - P[..., v]
+            Q[..., v] = Q[..., v] + c * psi
+    Q[..., 0] = np.clip(Q[..., 0], 0, 100)
+    return Q.astype(np.float32)
 
 
 _CACHE = {}
