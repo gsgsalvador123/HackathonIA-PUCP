@@ -138,6 +138,25 @@ Antes de gastar envíos lo simulamos en validación (F1, G1, G2, G3; final12 con
 - Medido en el test: con RH − 2 el LB bajó a 0.51067, es decir, en los días públicos el ensamble está **1.7 % demasiado seco** (en F1/G1 también: 2.1 %). Con U + 0.3 bajó a 0.51390: U no tiene sesgo.
 - Las redes no cambian. Es un postproceso con pocas constantes (`src/final.py:aplicar_ajuste`, igual en `app/modelo.py` y en el notebook).
 
+**Bases mejores: patrones del error.** Las bases de relieve se quedaban cortas. Funcionó mejor usar como ψ los patrones espaciales principales (EOF) de los mapas de error medio por día del ensamble en validación: 57 días de F1, G1, G2 y G3, sin la media espacial, que va aparte como constante (`train/ajuste_eof.npz`, 5 patrones por variable). Para T se suma `'b'` = base física − predicción. En validación su coeficiente salió negativo en los 4 folds (−0.03 a −0.06): el ensamble se queda corto en su corrección sobre el GFS interpolado.
+
+En la simulación, cada fold tomó las EOF de **otros** folds:
+
+| Bases (λ = 0.75) | Ganancia media en días "privados" (4 folds) | F1 / G1 |
+|---|---|---|
+| RH {1, e1, e2} | +0.0056 | +0.0026 / +0.0022 |
+| RH {1, e1 … e5} | +0.0064 | +0.0035 / +0.0035 |
+| T {1, a, e1} | +0.0033 | +0.0003 / +0.0010 |
+| T {1, a, e1} + b | +0.0040 | +0.0007 / +0.0015 |
+| T {1, a, e1, e2, e3} | +0.0050 | +0.0001 / +0.0020 |
+| U {1, e1 … e4} | +0.0026 | +0.0001 / +0.0009 |
+| V {e1, e2, e3} | +0.0031 | +0.0012 / +0.0023 |
+| V {e1 … e5} | +0.0046 | +0.0010 / +0.0022 |
+
+- RH, T y V ganan en los 4 folds. Cada patrón extra suma del orden de +0.0003 y λ = 0.75 queda cerca del óptimo (artifacts/logs/sesgo_eof5.txt).
+- Para elegir qué patrones medir se proyectó el sesgo medio de cada fold sobre las EOF del test. RH e3, T e4/e5 y V e4 casi no cargan sesgo, así que no se usan.
+- Candidatas: **C1** = RH {1, e1, e2} + T {1, a, e1} + V {e1, e2, e3} (cupo del 7 dic). **Cmax** = RH {1, e1, e2, e4, e5} + T {1, a, e1, e2, e3, b} + U {1, e1 … e4} + V {e1, e2, e3, e5} (cupo del 8 dic). Son las 2 finales: C1 es la robusta y Cmax la que usa más bases.
+
 ## 6. Lo que aprendimos de la data
 
 - **Las simulaciones WRF arrancan cada día a las 00 UTC.** A esa hora el error del modelo es mínimo (0.6 en la suma de errores relativos) y crece con cada hora del día (1.9 a las 03 UTC, 2.4 a las 21 UTC): es la deriva de un pronóstico. Agregar el GFS de las 00 UTC no ayudó, porque la deriva es caótica.
