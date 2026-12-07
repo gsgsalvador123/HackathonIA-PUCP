@@ -1,4 +1,4 @@
-# Reporte del producto · [Nombre del equipo]
+# Reporte del producto · Los Prompteros
 
 **Integrantes:** [Nombre 1], [Nombre 2], [Nombre 3], [Nombre 4]
 **Producto:** RanchaAlerta. Se ejecuta en local, ver [README](README.md) (plan de despliegue en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md))
