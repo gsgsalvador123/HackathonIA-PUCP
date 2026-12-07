@@ -65,6 +65,7 @@
     "ema": 0.0,
     "amp": false,
     "stop_ep": 0,
+    "da_w": 0.0,
     "patience": 0,
     "noise": 0.0
    },
@@ -74,7 +75,11 @@
     "E5b_s2.pt",
     "E5b_s3.pt",
     "E5b_s4.pt",
-    "E5b_s5.pt"
+    "E5b_s5.pt",
+    "E5b_s6.pt",
+    "E5b_s7.pt",
+    "E5b_s8.pt",
+    "E5b_s9.pt"
    ],
    "stats": "stats_E5b.npz",
    "var_weights": [
@@ -156,6 +161,7 @@
     "ema": 0.0,
     "amp": false,
     "stop_ep": 0,
+    "da_w": 0.0,
     "patience": 0,
     "noise": 0.0
    },
@@ -165,7 +171,11 @@
     "TBnc_s2.pt",
     "TBnc_s3.pt",
     "TBnc_s4.pt",
-    "TBnc_s5.pt"
+    "TBnc_s5.pt",
+    "TBnc_s6.pt",
+    "TBnc_s7.pt",
+    "TBnc_s8.pt",
+    "TBnc_s9.pt"
    ],
    "stats": "stats_TBnc.npz",
    "var_weights": [
@@ -246,6 +256,7 @@
     "ema": 0.0,
     "amp": false,
     "stop_ep": 0,
+    "da_w": 0.0,
     "patience": 0,
     "noise": 0.0
    },
@@ -255,7 +266,11 @@
     "SBnc_s2.pt",
     "SBnc_s3.pt",
     "SBnc_s4.pt",
-    "SBnc_s5.pt"
+    "SBnc_s5.pt",
+    "SBnc_s6.pt",
+    "SBnc_s7.pt",
+    "SBnc_s8.pt",
+    "SBnc_s9.pt"
    ],
    "stats": "stats_TBnc.npz",
    "var_weights": [
@@ -337,6 +352,7 @@
     "ema": 0.999,
     "amp": true,
     "stop_ep": 0,
+    "da_w": 0.0,
     "patience": 0,
     "noise": 0.0
    },
@@ -424,6 +440,7 @@
     "ema": 0.999,
     "amp": true,
     "stop_ep": 44,
+    "da_w": 0.0,
     "patience": 0,
     "noise": 0.0
    },
@@ -511,6 +528,7 @@
     "ema": 0.999,
     "amp": true,
     "stop_ep": 34,
+    "da_w": 0.0,
     "patience": 0,
     "noise": 0.0
    },
@@ -594,6 +612,7 @@
     "ema": 0.999,
     "amp": true,
     "stop_ep": 18,
+    "da_w": 0.0,
     "patience": 0,
     "noise": 0.0
    },
@@ -682,6 +701,7 @@
     "ema": 0.999,
     "amp": true,
     "stop_ep": 33,
+    "da_w": 0.0,
     "patience": 0,
     "noise": 0.0
    },
@@ -689,7 +709,11 @@
     "DBnc_s0.pt",
     "DBnc_s1.pt",
     "DBnc_s2.pt",
-    "DBnc_s3.pt"
+    "DBnc_s3.pt",
+    "DBnc_s4.pt",
+    "DBnc_s5.pt",
+    "DBnc_s6.pt",
+    "DBnc_s7.pt"
    ],
    "stats": "stats_TBnc.npz",
    "var_weights": [
@@ -767,13 +791,13 @@
     "ema": 0.999,
     "amp": true,
     "stop_ep": 24,
+    "da_w": 0.0,
     "patience": 0,
     "noise": 0.0
    },
    "weights": [
     "UBdia_s0.pt",
-    "UBdia_s1.pt",
-    "UBdia_s2.pt"
+    "UBdia_s1.pt"
    ],
    "stats": "stats_TBnc.npz",
    "var_weights": [
@@ -850,6 +874,7 @@
     "ema": 0.0,
     "amp": false,
     "stop_ep": 17,
+    "da_w": 0.0,
     "patience": 0,
     "noise": 0.0
    },
@@ -859,7 +884,11 @@
     "SBdia_s2.pt",
     "SBdia_s3.pt",
     "SBdia_s4.pt",
-    "SBdia_s5.pt"
+    "SBdia_s5.pt",
+    "SBdia_s6.pt",
+    "SBdia_s7.pt",
+    "SBdia_s8.pt",
+    "SBdia_s9.pt"
    ],
    "stats": "stats_TBnc.npz",
    "var_weights": [

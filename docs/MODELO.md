@@ -38,6 +38,8 @@ Bitácora técnica del modelo de RanchaAlerta, del starter (0.428) al ensamble a
 | + DilNet con la secuencia diaria y DilNet sin climatología | la secuencia diaria del GFS (00…23 UTC) mejora la humedad dentro del ensamble, aunque sola rinde menos | 0.501 (G1 0.468) | **0.5131** |
 | + U-Net y red ligera con secuencia diaria, época validada | U-Net ancha (UBdia, 4 semillas) y red ligera de base física (SBdia, 6 semillas) con la secuencia diaria; los modelos finales cortan en la época validada en F1 y G1; pesos en int8 | 0.504 (G1 0.472) | **0.5156** |
 | + 2 semillas en las U-Net anchas | UB64m y UB64me60 (mucho peso en RH y viento) pasan de 1 a 2 semillas, como en la validación; las stats repetidas se guardan una vez para que entre bajo 100 MB | 0.504 (G1 0.473) | **0.5161** |
+| + semillas en los miembros livianos | las redes que más ganan con semillas son las chicas (SBdia, DBnc, TBnc, SBnc), no las U-Net de 10 MB: DBnc 8, SBdia 10, livianas 10, UBdia 2 (97.8 MB) | – | **0.5163** |
+| (no adoptado) + pseudo-etiquetas del test | las redes livianas y DilNet se reentrenan con las horas evaluadas del test etiquetadas por final14; en la simulación honesta en G1 sumó +0.0016 | – | 0.5161 |
 
 ## 3. Técnicas que funcionaron
 
@@ -146,6 +148,7 @@ Análisis del ensamble ENS-final8 sobre las validaciones F1 y G1 (scripts de an�
 
 ## 8. Estado actual y siguientes pasos
 
-- **Mejor envío (LB 0.51609):** ENS-final12: ENS-final9 + U-Net ancha con secuencia diaria (UBdia, 3 semillas) + red ligera de base física con secuencia diaria (SBdia, 6 semillas), con 2 semillas en las U-Net anchas UB64m y UB64me60. Los modelos finales de DilNet y de las U-Net cortan en la época validada (`stop_ep`) y los pesos van en int8 por canal (96 MB). Miembros: E5b, TBnc y SBnc (6 semillas c/u), UB64m (2), UB64me60 (2), DB (2), DBdia (4), DBnc (4), UBdia (3) y SBdia (6); pesos por variable ajustados con F1 + G1 y pesos de T por hora. Lección: un miembro con mucho peso debe llevar al menos tantas semillas como en la validación (final10 bajó a 0.51199 con 1 sola).
+- **Mejor envío (LB 0.51634), instalado en `models/`:** ENS-final14 = final12 con más semillas en los miembros que más ganan con ellas: E5b, TBnc y SBnc 10, DBnc 8, SBdia 10; UBdia baja a 2 para quedar bajo 100 MB (94 MB). Mismos pesos que final12.
+- **Antes (LB 0.51609):** ENS-final12: ENS-final9 + U-Net ancha con secuencia diaria (UBdia, 3 semillas) + red ligera de base física con secuencia diaria (SBdia, 6 semillas), con 2 semillas en las U-Net anchas UB64m y UB64me60. Los modelos finales de DilNet y de las U-Net cortan en la época validada (`stop_ep`) y los pesos van en int8 por canal (96 MB). Miembros: E5b, TBnc y SBnc (6 semillas c/u), UB64m (2), UB64me60 (2), DB (2), DBdia (4), DBnc (4), UBdia (3) y SBdia (6); pesos por variable ajustados con F1 + G1 y pesos de T por hora. Lección: un miembro con mucho peso debe llevar al menos tantas semillas como en la validación (final10 bajó a 0.51199 con 1 sola).
 - **Techo observado:** las variantes de DilNet y las nuevas familias suman +0.001 al ensamble. Para pasar de ~0.51 hace falta información nueva en la entrada, no más capacidad.
 - **Secuencia diaria:** sola rinde menos (sobreajusta antes y pierde en viento), pero dentro del ensamble mejora la humedad. Con tres familias (DilNet, U-Net ancha y red ligera de base física) y cortando en la época validada sumó +0.0045 en el LB (0.5117 → 0.5156). La versión comprimida (`ctx_dia`) y el starter con secuencia diaria (TBdia) no suman.

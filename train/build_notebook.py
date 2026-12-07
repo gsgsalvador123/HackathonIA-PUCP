@@ -40,6 +40,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--weights', required=True)
     ap.add_argument('--member', action='append', required=True, help='EXP:semillas')
+    # E9 (opcional): ensamble profesor que pseudo-etiqueta el test antes de entrenar las alumnas (EXP con pseudo='test_ens')
+    ap.add_argument('--teacher-weights')
+    ap.add_argument('--out', help='ruta del notebook (por defecto train/submission_notebook.ipynb)')
+    ap.add_argument('--teacher-member', action='append', default=[], help='EXP:semillas del profesor')
     a = ap.parse_args()
     wj = json.loads(Path(a.weights).read_text())
     W = {e: w for e, w in zip(wj['exps'], wj['W'])}
@@ -47,6 +51,15 @@ def main():
     miembros = [(m.split(':')[0], int(m.split(':')[1])) for m in a.member]
     for e, _ in miembros:
         assert e in W, f'{e} no está en los pesos'
+    profesor, WP, THP = [], {}, {}
+    if a.teacher_member:
+        wp = json.loads(Path(a.teacher_weights).read_text())
+        WP, THP = {e: w for e, w in zip(wp['exps'], wp['W'])}, wp.get('T_hora', {})
+        profesor = [(m.split(':')[0], int(m.split(':')[1])) for m in a.teacher_member]
+        for e, _ in profesor:
+            assert e in WP, f'{e} no está en los pesos del profesor'
+    pesos_dict = lambda Wd, THd, mm: {e: (dict(var=[round(x, 6) for x in Wd[e]], T_hora={k: round(v, 6) for k, v in THd[e].items()})
+                                           if THd.get(e) else [round(x, 6) for x in Wd[e]]) for e, _ in mm}
 
     nb = nbf.v4.new_notebook()
     C = nb.cells
@@ -59,7 +72,9 @@ Reproduce de punta a punta, **solo con la data oficial**, el modelo de nuestra s
 
 1. Carga de la data y funciones (mismo código que el harness `src/` con el que se validó).
 2. Entrenamiento con el **100 % del train** de cada miembro del ensamble y sus semillas.
-3. Ensamble con **pesos por variable** (hill climbing sobre la validación fuera de tiempo F1: val 16–30 jun, train < 15 jun).
+3. Ensamble con **pesos por variable** (hill climbing sobre la validación fuera de tiempo: F1 = val 16–30 jun con train < 15 jun, y G1 = mismo val con train ≤ 31 may)."""
+       + ("""
+   Con pseudo-etiquetas: un ensamble profesor predice el test y las redes livianas y DilNet se reentrenan con esas etiquetas.""" if profesor else '') + """
 4. `submission.csv` con verificaciones.
 5. Pesos en `models/` (`state_dict`, stats y `config.json`) en el formato de `app/modelo.py`.
 
@@ -84,24 +99,42 @@ print('torch', torch.__version__, '· cuda', torch.cuda.is_available(), '· QUIC
             texto = texto.replace("ART = os.path.join(ROOT, 'artifacts')", "ART = os.path.join(ROOT, 'artifacts_notebook')")
         code(f'# ---- src/{mod} ----\n' + texto)
 
-    md('## 2. Configuración del ensamble final\n\nMiembros, semillas y pesos por variable (RH, T, U, V). Los pesos salen del hill climbing sobre las predicciones de validación F1 (ver `experiments.md`).')
+    md('## 2. Configuración del ensamble final\n\nMiembros, semillas y pesos por variable (RH, T, U, V). Los pesos salen del hill climbing sobre las predicciones de validación F1 y G1 (ver `experiments.md`).'
+       + ('\n\n`PROFESOR` es el ensamble que pseudo-etiqueta las horas evaluadas del test; los miembros con sufijo `pT` son alumnas: la misma red reentrenada con el train más esas pseudo-etiquetas (peso 1.0) y con los pesos de su original.' if profesor else ''))
     code('MIEMBROS = ' + json.dumps({e: n for e, n in miembros}) + '\n'
-         'PESOS = ' + json.dumps({e: (dict(var=[round(x, 6) for x in W[e]], T_hora={k: round(v, 6) for k, v in TH[e].items()}) if TH.get(e) else [round(x, 6) for x in W[e]]) for e, _ in miembros}) + '\n'
-         "for e in MIEMBROS: print(e, get_config(e).to_dict())")
+         'PESOS = ' + json.dumps(pesos_dict(W, TH, miembros)) + '\n'
+         + ('PROFESOR = ' + json.dumps({e: n for e, n in profesor}) + '\n'
+            'PESOS_PROF = ' + json.dumps(pesos_dict(WP, THP, profesor)) + '\n' if profesor else 'PROFESOR = {}\n')
+         + "for e in {**PROFESOR, **MIEMBROS}: print(e, get_config(e).to_dict())")
     md('## 3. Entrenamiento con el 100 % del train')
     code("""d = load()
 print('train', d['Xtr'].shape, d['Ytr'].shape, '· test', d['Xte'].shape)
 t0 = time.time()
-for exp, n in MIEMBROS.items():
-    cfg = get_config(exp, **({'epochs': 1} if QUICK else {}))
-    for s in range(1 if QUICK else n):
-        log_f = os.path.join(ART, 'logs', f'{exp}_full_s{s}.json')
-        if REUSAR and os.path.exists(log_f) and os.path.exists(os.path.join(ART, 'ckpt', f'{exp}_full_s{s}.pt')):
-            r = json.load(open(log_f)); nota = ' (checkpoint de una corrida previa de este notebook)'
-        else:
-            r = run(cfg, 'full', s, d=d, verbose=False); nota = ''
-        print(f'{exp} semilla {s}: {r["best_ep"]} épocas · {r["sec_per_epoch"]:.1f} s/época · {(time.time()-t0)/60:.1f} min acumulados{nota}', flush=True)
+
+def entrenar(miembros):
+    for exp, n in miembros.items():
+        cfg = get_config(exp, **({'epochs': 1} if QUICK else {}))
+        for s in range(1 if QUICK else n):
+            log_f = os.path.join(ART, 'logs', f'{exp}_full_s{s}.json')
+            if REUSAR and os.path.exists(log_f) and os.path.exists(os.path.join(ART, 'ckpt', f'{exp}_full_s{s}.pt')):
+                r = json.load(open(log_f)); nota = ' (checkpoint de una corrida previa de este notebook)'
+            else:
+                r = run(cfg, 'full', s, d=d, verbose=False); nota = ''
+            print(f'{exp} semilla {s}: {r["best_ep"]} épocas · {r["sec_per_epoch"]:.1f} s/época · {(time.time()-t0)/60:.1f} min acumulados{nota}', flush=True)
+
+# sin profesor: los miembros finales; con profesor: primero el profesor (y los miembros que no son alumnas)
+entrenar({e: max(PROFESOR.get(e, 0), MIEMBROS.get(e, 0)) for e in {**PROFESOR, **MIEMBROS} if not get_config(e).pseudo})
 print('Entrenamiento total:', round((time.time() - t0) / 60, 1), 'min')""")
+    if profesor:
+        md('## 3b. Pseudo-etiquetas del test y alumnas\n\nEl profesor predice las horas evaluadas del test (con los mismos pesos int8 del producto) y esas predicciones, redondeadas como en el CSV, se agregan al train de las alumnas. Simulación honesta en G1 (profesor con pesos de otros periodos, sin ver la verdad de G1): ensamble +0.0016. Solo se usa la data oficial.')
+        code("""PROF_DIR = os.path.join(ART, 'modelos_profesor')
+P_prof, t_prof = exportar_y_predecir({e: 1 for e in PROFESOR} if QUICK else PROFESOR, PESOS_PROF, d, PROF_DIR, ART)
+P_prof = P_prof.astype(np.float64).round(3).astype(np.float32)
+os.makedirs(os.path.join(ART, 'pseudo'), exist_ok=True)
+np.savez(os.path.join(ART, 'pseudo', 'test_ens.npz'), P=P_prof, times=t_prof)
+print('pseudo-etiquetas', P_prof.shape, t_prof[0], '…', t_prof[-1])
+entrenar({e: n for e, n in MIEMBROS.items() if get_config(e).pseudo})
+print('Entrenamiento total con alumnas:', round((time.time() - t0) / 60, 1), 'min')""")
     md('## 4. Pesos del producto (`models/`) y ensamble\n\nLos `state_dict` se guardan sin optimizador, con las convoluciones en int8 (escala fp16 por canal) y el resto en fp16, y **la predicción de test se hace con esos mismos pesos redondeados**: el producto (`app/modelo.py`) reproduce exactamente la submission (`app/test_consistencia.py`).')
     code("""if QUICK:
     MIEMBROS = {e: 1 for e in MIEMBROS}
@@ -124,7 +157,7 @@ sub.to_csv('submission.csv', index=False)
 with zipfile.ZipFile('submission.zip', 'w', zipfile.ZIP_DEFLATED) as z:
     z.write('submission.csv')
 print(sub.shape, {v: (round(sub[v].min(), 1), round(sub[v].max(), 1)) for v in VARS}); sub.head()""")
-    out = RAIZ / 'train' / 'submission_notebook.ipynb'
+    out = Path(a.out) if a.out else RAIZ / 'train' / 'submission_notebook.ipynb'
     nb.metadata['kernelspec'] = {'name': 'python3', 'display_name': 'Python 3', 'language': 'python'}
     nbf.write(nb, out)
     print('Escrito', out, f'({len(C)} celdas)')
