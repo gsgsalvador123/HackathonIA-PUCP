@@ -78,6 +78,7 @@ Herramientas alrededor del modelo:
   - El viento es la variable con más error.
   - El WRF de entrenamiento tiene un salto artificial a las 00 UTC (reinicio diario); el producto lo suaviza.
   - Se entrenó con feb–jun 2024; en otras temporadas o años el sesgo puede cambiar.
+  - El postproceso (calibración α y corrección por patrones) se midió para julio–agosto 2024. El producto aplica las mismas constantes para ser idéntico a la submission, pero en temporada de lluvias habría que medirlas de nuevo con datos de esa época.
 - **Producto:**
   - Las plantillas en runasimi necesitan un hablante nativo que las valide. No se usa traducción automática.
   - Los caseríos tienen coordenadas aproximadas: hay que reemplazarlos por el directorio del INEI.
