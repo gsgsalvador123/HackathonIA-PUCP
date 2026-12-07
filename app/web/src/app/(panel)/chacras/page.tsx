@@ -45,7 +45,7 @@ export default function Chacras() {
             const n = f.id === 'todas' ? parcelas.length : parcelas.filter((p) => p.nivel === f.id).length;
             return (
               <button key={f.id} onClick={() => setFiltro(f.id)} aria-pressed={filtro === f.id}
-                className={`rounded-[3px] px-3 py-1.5 font-rotulo text-[15px] ${filtro === f.id ? 'bg-tinta text-papel' : 'text-puna hover:text-tinta'}`}>
+                className={`rounded-[3px] px-3 py-1.5 font-rotulo text-[15px] ${filtro === f.id ? 'bg-curva text-nieve font-semibold' : 'text-puna hover:text-tinta'}`}>
                 {f.label} <span className="dato opacity-70">{n}</span>
               </button>
             );

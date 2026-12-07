@@ -73,7 +73,7 @@ function NuevoProductor({ alGuardar }: { alGuardar: () => void }) {
         <select className="campo mt-1" value={f.idioma} onChange={(e) => setF({ ...f, idioma: e.target.value })}>
           <option value="es">Castellano</option><option value="qu">Runasimi (quechua de Áncash)</option></select></label>
       <label className="flex items-start gap-2 self-end text-[14px] sm:col-span-2">
-        <input type="checkbox" className="mt-1 accent-tinta" checked={f.consentimiento} onChange={(e) => setF({ ...f, consentimiento: e.target.checked })} />
+        <input type="checkbox" className="mt-1 accent-curva" checked={f.consentimiento} onChange={(e) => setF({ ...f, consentimiento: e.target.checked })} />
         El productor aceptó que guardemos su número y la ubicación de su chacra para enviarle alertas (Ley 29733). Puede darse de baja cuando quiera.
       </label>
       {error && <div className="sm:col-span-2"><Err texto={error} /></div>}

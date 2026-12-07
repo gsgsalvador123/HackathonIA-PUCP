@@ -48,10 +48,10 @@ uvicorn api.main:app --app-dir app --port 8000
 cd app/web && npx next start -p 3000      # en otra terminal
 ```
 
-Abre http://localhost:3000. Los usuarios de la demo quedan en `app/data_runtime/CREDENCIALES_DEMO.txt`. En Windows, `powershell -ExecutionPolicy Bypass -File iniciar.ps1` hace los pasos 3 y abre el navegador.
+Abre http://localhost:3000: la portada (`/inicio`) muestra el relieve 3D con la salida de la última corrida y da acceso al panel. Los usuarios de la demo quedan en `app/data_runtime/CREDENCIALES_DEMO.txt`. En Windows, `powershell -ExecutionPolicy Bypass -File iniciar.ps1` hace los pasos 3 y abre el navegador.
 
 **Qué probar:**
-1. **Panel:** resumen del día, mapa de riesgo a 3 km con curvas de nivel reales, capas de temperatura, humedad y viento por hora, y chacras por prioridad.
+1. **Panel:** resumen del día, mapa de riesgo a 3 km con curvas de nivel reales, capas de temperatura, humedad y viento por hora, y chacras por prioridad. La vista **Relieve 3D** muestra la misma salida del modelo sobre el DEM, con partículas que siguen el viento U, V del modelo y las chacras como postes de color.
 2. **Chacras:** filtros y búsqueda, CSV de chacras y bitácora de aplicaciones, alta de una chacra haciendo clic en el mapa. En la ficha: porqué, unidades por día, ventana para aplicar, curvas con y sin modelo, registro de aplicaciones y edición.
 3. **Productores:** registro con consentimiento, pausar o reactivar alertas.
 4. **Heladas:** temperatura mínima por noche a 3 km, desde qué altitud hiela y chacras de la más fría a la menos fría.
@@ -61,7 +61,7 @@ Abre http://localhost:3000. Los usuarios de la demo quedan en `app/data_runtime/
 
 **Pronóstico real de hoy:** con internet, un admin puede crear una corrida con el GFS actual (`POST /api/corridas {"modo":"actual"}`) o con fechas pasadas (`"historico"`).
 
-**Pruebas:** `python -m pytest app/tests -q` (38 pruebas) y `python app/test_consistencia.py`.
+**Pruebas:** `python -m pytest app/tests -q` (39 pruebas) y `python app/test_consistencia.py`.
 
 ## Estructura
 
@@ -96,7 +96,7 @@ Abre http://localhost:3000. Los usuarios de la demo quedan en `app/data_runtime/
 
 - **Data WRF de la competencia** (IA-PUCP, AIRE-ANDINO): solo uso académico y no comercial. No se incluye en el repositorio.
 - **Open-Meteo** (GFS y lluvia): plan gratis solo para uso no comercial (CC-BY 4.0).
-- **Mapa base:** © OpenStreetMap (ODbL) y sombreado © Esri.
+- **Mapa base:** Esri World Dark Gray y World Hillshade (© Esri, datos © OpenStreetMap).
 - **Audios en runasimi** (`facebook/mms-tts-qwh`, previsto): CC-BY-NC 4.0.
 - Para un uso comercial real hacen falta un convenio con IA-PUCP, un plan pagado de Open-Meteo (o GFS directo de NOAA) y audios grabados por hablantes nativos.
 

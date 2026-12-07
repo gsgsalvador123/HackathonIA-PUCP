@@ -186,6 +186,17 @@ def test_comparador(cliente):
     assert {'modelo', 'base'} <= set(a)
 
 
+def test_escena_3d(cliente):
+    # La portada es pública: solo relieve y campos del modelo, sin datos de productores
+    e = cliente.get('/api/publico/escena').json()
+    assert e['filas'] * e['cols'] == len(e['dem']) == len(e['t']) == len(e['u']) == 2450
+    assert not {'parcelas', 'agricultores', 'telefono'} & set(e)
+    assert 100 < min(e['dem']) and max(e['dem']) < 6500
+    _login(cliente)
+    e2 = cliente.get(f"/api/corridas/{e['corrida']}/escena", params={'hora': 0}).json()
+    assert e2['hora'] == 0 and len(e2['riesgo']) == 2450
+
+
 # ---------------------------------------------------------------------------
 # WhatsApp Cloud API (Meta)
 # ---------------------------------------------------------------------------

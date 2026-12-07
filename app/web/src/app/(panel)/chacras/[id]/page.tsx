@@ -52,7 +52,7 @@ export default function Ficha({ params }: { params: { id: string } }) {
           })} /></div>
           <div className="mt-2 flex gap-4 text-[13px] text-puna">
             <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[2px] bg-curva" />observado</span>
-            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[2px] bg-[#9FBFCB]" />pronóstico</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[2px] bg-[#2F5560]" />pronóstico</span>
             <span>Cada periodo va de mediodía a mediodía (método de Fry, 1983).</span>
           </div>
         </section>
@@ -90,28 +90,28 @@ export default function Ficha({ params }: { params: { id: string } }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2>Clima de la chacra hora por hora</h2>
             <label className="flex items-center gap-2 text-[14px] text-puna">
-              <input type="checkbox" checked={base} onChange={(e) => setBase(e.target.checked)} className="accent-tinta" />
+              <input type="checkbox" checked={base} onChange={(e) => setBase(e.target.checked)} className="accent-curva" />
               Comparar con el pronóstico global sin modelo
             </label>
           </div>
           <div>
-            <Leyenda items={[{ color: '#3B6B7D', etiqueta: 'Humedad relativa (%); franja: 85 % o más' }, ...(base ? [{ color: '#A7B2AB', etiqueta: 'sin modelo', punteada: true }] : [])]} />
-            <Serie tiempos={t} unidad="%" refIdx={refIdx} banda={[85, 100]} bandaColor="#3B6B7D"
-              lineas={[{ valores: d.serie.map((s) => s.rh), color: '#3B6B7D', etiqueta: 'RH' }, ...(base ? [{ valores: d.serie_base.map((s) => s.rh), color: '#A7B2AB', etiqueta: 'RH base', punteada: true }] : [])]} />
+            <Leyenda items={[{ color: '#5EEAD4', etiqueta: 'Humedad relativa (%); franja: 85 % o más' }, ...(base ? [{ color: '#5E6F66', etiqueta: 'sin modelo', punteada: true }] : [])]} />
+            <Serie tiempos={t} unidad="%" refIdx={refIdx} banda={[85, 100]} bandaColor="#5EEAD4"
+              lineas={[{ valores: d.serie.map((s) => s.rh), color: '#5EEAD4', etiqueta: 'RH' }, ...(base ? [{ valores: d.serie_base.map((s) => s.rh), color: '#5E6F66', etiqueta: 'RH base', punteada: true }] : [])]} />
           </div>
           <div>
-            <Leyenda items={[{ color: '#B23A22', etiqueta: 'Temperatura (°C)' }, ...(base ? [{ color: '#A7B2AB', etiqueta: 'sin modelo', punteada: true }] : [])]} />
+            <Leyenda items={[{ color: '#FF6B5B', etiqueta: 'Temperatura (°C)' }, ...(base ? [{ color: '#5E6F66', etiqueta: 'sin modelo', punteada: true }] : [])]} />
             <Serie tiempos={t} unidad="°C" refIdx={refIdx}
-              lineas={[{ valores: d.serie.map((s) => s.t_c), color: '#B23A22', etiqueta: 'T' }, ...(base ? [{ valores: d.serie_base.map((s) => s.t_c), color: '#A7B2AB', etiqueta: 'T base', punteada: true }] : [])]} />
+              lineas={[{ valores: d.serie.map((s) => s.t_c), color: '#FF6B5B', etiqueta: 'T' }, ...(base ? [{ valores: d.serie_base.map((s) => s.t_c), color: '#5E6F66', etiqueta: 'T base', punteada: true }] : [])]} />
           </div>
           <div>
-            <Leyenda items={[{ color: '#4C7A4D', etiqueta: 'Viento (km/h); franja: 6 a 10 km/h, apto para aplicar' }]} />
-            <Serie tiempos={t} unidad="km/h" refIdx={refIdx} banda={[6, 10]} lineas={[{ valores: d.serie.map((s) => s.viento), color: '#4C7A4D', etiqueta: 'Viento' }]} alto={120} />
+            <Leyenda items={[{ color: '#34D399', etiqueta: 'Viento (km/h); franja: 6 a 10 km/h, apto para aplicar' }]} />
+            <Serie tiempos={t} unidad="km/h" refIdx={refIdx} banda={[6, 10]} lineas={[{ valores: d.serie.map((s) => s.viento), color: '#34D399', etiqueta: 'Viento' }]} alto={120} />
           </div>
           {lluvia.some((v) => v > 0) && (
             <div>
-              <Leyenda items={[{ color: '#274A57', etiqueta: 'Lluvia (mm/h), de Open-Meteo: el modelo no predice lluvia' }]} />
-              <Serie tiempos={t} unidad="mm" refIdx={refIdx} lineas={[{ valores: lluvia, color: '#274A57', etiqueta: 'Lluvia' }]} alto={100} />
+              <Leyenda items={[{ color: '#7FA8FF', etiqueta: 'Lluvia (mm/h), de Open-Meteo: el modelo no predice lluvia' }]} />
+              <Serie tiempos={t} unidad="mm" refIdx={refIdx} lineas={[{ valores: lluvia, color: '#7FA8FF', etiqueta: 'Lluvia' }]} alto={100} />
             </div>
           )}
         </section>

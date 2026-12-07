@@ -4,17 +4,19 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, type Kpis, type Meta, type Nivel, type Parcela } from '@/lib/api';
+import { api, NIVEL_UI, type Escena, type Kpis, type Meta, type Nivel, type Parcela } from '@/lib/api';
 import { BarraNiveles, Cargando, NivelTag, Nota, Vacio } from '@/components/ui';
 import Operacion from '@/components/Operacion';
 
 const Mapa = dynamic(() => import('@/components/Mapa'), { ssr: false, loading: () => <Cargando texto="Cargando el mapa" /> });
+const Relieve3D = dynamic(() => import('@/components/Relieve3D'), { ssr: false, loading: () => <Cargando texto="Cargando el relieve 3D" /> });
+const CAPA_3D = { riesgo: 'riesgo', T: 't', RH: 'rh', viento: 'viento' } as const;
 
 const CAPAS = [
-  { id: 'riesgo', label: 'Rancha', leyenda: 'Unidades de riesgo en 72 h', grad: 'linear-gradient(90deg,#2ea043,#eab308,#ea580c,#b91c1c)', rango: ['0', '14+'] },
-  { id: 'T', label: 'Temperatura', leyenda: '°C a 2 m', grad: 'linear-gradient(90deg,#313695,#4575b4,#faf8dc,#f46d43,#a50026)', rango: ['−6', '24'] },
-  { id: 'RH', label: 'Humedad', leyenda: '% a 2 m', grad: 'linear-gradient(90deg,#b4783c,#ebe1be,#78bedc,#0840a0)', rango: ['20', '100'] },
-  { id: 'viento', label: 'Viento', leyenda: 'm/s a 10 m', grad: 'linear-gradient(90deg,#f0f9e8,#7bccc4,#2b8cbe,#081d58)', rango: ['0', '8'] },
+  { id: 'riesgo', label: 'Rancha', leyenda: 'Riesgo de rancha, próximos 3 días', grad: 'linear-gradient(90deg,#2ea043,#eab308,#ea580c,#b91c1c)', rango: ['0', '14+'] },
+  { id: 'T', label: 'Temperatura', leyenda: 'Temperatura (°C)', grad: 'linear-gradient(90deg,#313695,#4575b4,#faf8dc,#f46d43,#a50026)', rango: ['−6', '24'] },
+  { id: 'RH', label: 'Humedad', leyenda: 'Humedad (%)', grad: 'linear-gradient(90deg,#b4783c,#ebe1be,#78bedc,#0840a0)', rango: ['20', '100'] },
+  { id: 'viento', label: 'Viento', leyenda: 'Viento (m/s)', grad: 'linear-gradient(90deg,#f0f9e8,#7bccc4,#2b8cbe,#081d58)', rango: ['0', '8'] },
 ];
 
 export default function Panel() {
@@ -25,6 +27,8 @@ export default function Panel() {
   const [capa, setCapa] = useState('riesgo');
   const [hora, setHora] = useState(0);
   const [error, setError] = useState('');
+  const [vista, setVista] = useState<'mapa' | '3d'>('mapa');
+  const [escena, setEscena] = useState<Escena | null>(null);
 
   const cargar = useCallback(() => {
     Promise.all([api.kpis(), api.parcelas(), api.meta()]).then(([k, p, m]) => {
@@ -33,6 +37,14 @@ export default function Panel() {
     }).catch((e) => setError(e.message));
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
+
+  // La escena 3D sigue a la hora elegida (se pide con un pequeño retardo mientras se mueve el deslizador)
+  useEffect(() => {
+    if (vista !== '3d' || !meta) return;
+    const t = setTimeout(() => { api.escena(meta.id, hora).then(setEscena).catch(() => null); }, 180);
+    return () => clearTimeout(t);
+  }, [vista, meta, hora]);
+  const marcas = useMemo(() => (parcelas ?? []).map((p) => ({ lat: p.lat, lon: p.lon, color: p.nivel ? NIVEL_UI[p.nivel].hex : '#8290A8' })), [parcelas]);
 
   const irA = useCallback((id: number) => router.push(`/chacras/${id}`), [router]);
   const refIdx = useMemo(() => (meta ? meta.horas.findIndex((h) => h.utc === meta.referencia) : 0), [meta]);
@@ -77,7 +89,7 @@ export default function Panel() {
           <ul className="max-h-[420px] divide-y divide-puna-linea overflow-y-auto">
             {parcelas.map((p) => (
               <li key={p.id}>
-                <Link href={`/chacras/${p.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-white">
+                <Link href={`/chacras/${p.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-curva/[0.05]">
                   <div className="min-w-0 flex-1">
                     <p className="topo truncate text-[16px]">{p.nombre}</p>
                     <p className="truncate text-[13px] text-puna">{p.agricultor}, {p.altitud} m</p>
@@ -92,26 +104,45 @@ export default function Panel() {
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+          <div className="inline-flex rounded border border-puna-linea bg-papel p-0.5" role="tablist" aria-label="Vista">
+            {([['mapa', 'Mapa'], ['3d', 'Vista 3D']] as const).map(([id, l]) => (
+              <button key={id} role="tab" aria-selected={vista === id} onClick={() => setVista(id)}
+                className={`rounded-[3px] px-3 py-1.5 text-[14px] font-medium ${vista === id ? 'bg-glaciar text-nieve' : 'text-puna hover:text-tinta'}`}>{l}</button>
+            ))}
+          </div>
           <div className="inline-flex rounded border border-puna-linea bg-papel p-0.5" role="tablist" aria-label="Capa del mapa">
             {CAPAS.map((c) => (
               <button key={c.id} role="tab" aria-selected={capa === c.id} onClick={() => setCapa(c.id)}
-                className={`rounded-[3px] px-3 py-1.5 font-rotulo text-[15px] font-medium ${capa === c.id ? 'bg-tinta text-papel' : 'text-puna hover:text-tinta'}`}>
+                className={`rounded-[3px] px-3 py-1.5 font-rotulo text-[15px] font-medium ${capa === c.id ? 'bg-curva text-nieve font-semibold' : 'text-puna hover:text-tinta'}`}>
                 {c.label}
               </button>
             ))}
+          </div>
           </div>
           <div className="w-60">
             <div className="h-2 rounded-[2px]" style={{ background: info.grad }} />
             <div className="mt-1 flex justify-between text-[12px] text-puna"><span>{info.rango[0]}</span><span>{info.leyenda}</span><span>{info.rango[1]}</span></div>
           </div>
         </div>
-        <Mapa meta={meta} capa={capa} hora={hora} parcelas={parcelas} onSelect={irA} className="h-[calc(100vh-220px)] min-h-[460px]" />
-        {capa === 'riesgo' ? (
-          <p className="text-[13px] text-puna">Unidades de riesgo de rancha acumuladas en las 72 h siguientes al {meta.referencia_lima}, para una variedad susceptible. Las curvas pardas marcan cada 250 m de altitud.</p>
+        {vista === 'mapa'
+          ? <Mapa meta={meta} capa={capa} hora={hora} parcelas={parcelas} onSelect={irA} className="h-[calc(100vh-220px)] min-h-[460px]" />
+          : escena
+            ? <div className="relative rounded border border-puna-linea bg-nieve">
+                <Relieve3D escena={escena} capa={CAPA_3D[capa as keyof typeof CAPA_3D]} marcas={marcas} autoRotar={false}
+                  className="h-[calc(100vh-220px)] min-h-[460px]" />
+                <p className="pointer-events-none absolute left-3 top-3 max-w-[70%] text-[13px] text-tinta-suave">
+                  Clima calculado para el {escena.lima} sobre los cerros reales. Cada poste es una chacra, del color de su riesgo.
+                  Arrastra para girar y pasa el mouse para ver los datos de un punto.
+                </p>
+              </div>
+            : <div className="h-[calc(100vh-220px)] min-h-[460px] rounded border border-puna-linea"><Cargando texto="Cargando el relieve 3D" /></div>}
+        {capa === 'riesgo' && vista === 'mapa' ? (
+          <p className="text-[13px] text-puna">Unidades de riesgo de rancha acumuladas en las 72 h siguientes al {meta.referencia_lima}, para una variedad susceptible. Las curvas de nivel marcan cada 250 m de altitud.</p>
         ) : (
           <div className="flex items-center gap-4">
             <input type="range" min={0} max={meta.horas.length - 1} value={hora} onChange={(e) => setHora(+e.target.value)}
-              className="flex-1 accent-tinta" aria-label="Hora del pronóstico" />
+              className="flex-1 accent-curva" aria-label="Hora del pronóstico" />
             <span className="dato w-44 text-right text-[15px]">{meta.horas[hora]?.lima}
               <span className="ml-2 text-puna">{hora < refIdx ? 'pasado' : hora === refIdx ? 'ahora' : `+${hora - refIdx} h`}</span></span>
           </div>

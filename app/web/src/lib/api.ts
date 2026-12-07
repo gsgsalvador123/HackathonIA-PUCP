@@ -31,6 +31,12 @@ export interface Meta {
   rangos: Record<string, [number, number]>; dominio: { lat: [number, number]; lon: [number, number] };
 }
 
+export interface Escena {
+  corrida: number; fuente: string; hora: number; utc: string; lima: string; filas: number; cols: number;
+  lat: [number, number]; lon: [number, number];
+  dem: number[]; t: number[]; rh: number[]; u: number[]; v: number[]; t_base: number[]; riesgo: number[];
+}
+
 export interface Productor {
   id: number; nombre: string; telefono: string; idioma: string; activo: boolean; consentimiento: string | null;
   registrado: string; estado_bot: string; parcelas: { id: number; nombre: string; variedad: string; altitud: number }[];
@@ -64,7 +70,7 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
       const j = await r.json();
       msg = typeof j.detail === 'string' ? j.detail : Array.isArray(j.detail) ? 'Revisa los datos del formulario' : msg;
     } catch { /* sin cuerpo */ }
-    if (r.status === 401 && typeof window !== 'undefined' && !path.includes('/auth/')) window.location.href = '/login';
+    if (r.status === 401 && typeof window !== 'undefined' && !path.includes('/auth/')) window.location.href = '/inicio';
     throw new ApiError(r.status, msg);
   }
   return r.json() as Promise<T>;
@@ -107,6 +113,8 @@ export const api = {
   heladas: () => req<Heladas>('/api/heladas'),
   historial: () => req<CorridaHist[]>('/api/historial'),
   contornos: () => req<GeoJSON.FeatureCollection>('/api/relieve/contornos'),
+  escena: (id = 0, hora?: number) => req<Escena>(`/api/corridas/${id}/escena${hora != null ? `?hora=${hora}` : ''}`),
+  escenaPublica: () => req<Escena>('/api/publico/escena'),
 };
 
 export const mapaUrl = (corrida: number, capa: string, hora: number, fuente: 'modelo' | 'base' = 'modelo') =>
@@ -115,9 +123,9 @@ export const mapaUrl = (corrida: number, capa: string, hora: number, fuente: 'mo
     : `/api/corridas/${corrida}/mapa.png?capa=${capa}&hora=${hora}&fuente=${fuente}`;
 
 export const NIVEL_UI: Record<Nivel, { texto: string; corto: string; color: string; fondo: string; hex: string }> = {
-  APLICAR: { texto: 'Conviene aplicar', corto: 'Aplicar', color: 'text-alto', fondo: 'bg-alto-claro', hex: '#B23A22' },
-  VIGILAR: { texto: 'Vigilar la chacra', corto: 'Vigilar', color: 'text-medio', fondo: 'bg-medio-claro', hex: '#BF8418' },
-  'NO HACE FALTA': { texto: 'No hace falta aplicar', corto: 'Sin riesgo', color: 'text-bajo', fondo: 'bg-bajo-claro', hex: '#4C7A4D' },
+  APLICAR: { texto: 'Conviene aplicar', corto: 'Aplicar', color: 'text-alto', fondo: 'bg-alto-claro', hex: '#FF6B5B' },
+  VIGILAR: { texto: 'Vigilar la chacra', corto: 'Vigilar', color: 'text-medio', fondo: 'bg-medio-claro', hex: '#FBBF24' },
+  'NO HACE FALTA': { texto: 'No hace falta aplicar', corto: 'Sin riesgo', color: 'text-bajo', fondo: 'bg-bajo-claro', hex: '#34D399' },
 };
 
 export const VARIEDADES: Record<string, string> = { yungay: 'Yungay', canchan: 'Canchán', unica: 'Única', nativa: 'Nativa', otra: 'Otra' };

@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import { Barlow, Barlow_Condensed, Source_Serif_4 } from 'next/font/google';
+import { Archivo, JetBrains_Mono, Source_Serif_4 } from 'next/font/google';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './globals.css';
 
-const sans = Barlow({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--f-sans', display: 'swap' });
-const rotulo = Barlow_Condensed({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--f-rotulo', display: 'swap' });
+const sans = Archivo({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], variable: '--f-sans', display: 'swap' });
+const mono = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--f-mono', display: 'swap' });
 const topo = Source_Serif_4({ subsets: ['latin'], style: ['italic'], weight: ['400', '600'], variable: '--f-topo', display: 'swap' });
 
 export const metadata: Metadata = {
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className={`${sans.variable} ${rotulo.variable} ${topo.variable}`}>
+    <html lang="es" className={`${sans.variable} ${mono.variable} ${topo.variable}`}>
       <body className="font-sans text-[15px]">{children}</body>
     </html>
   );

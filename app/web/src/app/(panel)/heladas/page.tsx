@@ -8,7 +8,7 @@ import { Cargando, Nota } from '@/components/ui';
 
 const Mapa = dynamic(() => import('@/components/Mapa'), { ssr: false, loading: () => <Cargando texto="Cargando el mapa" /> });
 
-const color = (t: number | null | undefined) => t == null ? '#6B7A72' : t <= 0 ? '#4A3A9C' : t <= 2 ? '#3B6B7D' : '#A7B2AB';
+const color = (t: number | null | undefined) => t == null ? '#8290A8' : t <= 0 ? '#A78BFA' : t <= 2 ? '#5EEAD4' : '#4A5670';
 
 export default function PaginaHeladas() {
   const [h, setH] = useState<Heladas | null>(null);
@@ -38,13 +38,13 @@ export default function PaginaHeladas() {
           <div className="inline-flex rounded border border-puna-linea bg-papel p-0.5">
             {h.noches.map((x) => (
               <button key={x.indice} onClick={() => setNoche(x.indice)} aria-pressed={noche === x.indice}
-                className={`rounded-[3px] px-3 py-1.5 font-rotulo text-[15px] ${noche === x.indice ? 'bg-tinta text-papel' : 'text-puna hover:text-tinta'}`}>
+                className={`rounded-[3px] px-3 py-1.5 font-rotulo text-[15px] ${noche === x.indice ? 'bg-curva text-nieve font-semibold' : 'text-puna hover:text-tinta'}`}>
                 {x.etiqueta.replace('Noche del ', '')}
               </button>
             ))}
           </div>
           <label className="flex items-center gap-2 text-[14px] text-puna">
-            <input type="checkbox" className="accent-tinta" checked={fuente === 'base'} onChange={(e) => setFuente(e.target.checked ? 'base' : 'modelo')} />
+            <input type="checkbox" className="accent-curva" checked={fuente === 'base'} onChange={(e) => setFuente(e.target.checked ? 'base' : 'modelo')} />
             Ver sin modelo (27 km)
           </label>
         </div>

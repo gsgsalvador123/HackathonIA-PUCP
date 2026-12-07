@@ -449,6 +449,40 @@ def caserios(u: Usuario = Depends(usuario_actual), db: Session = Depends(get_db)
                  verificado=c.verificado) for c in db.query(Caserio).order_by(Caserio.nombre)]
 
 
+def _escena(c: Corrida, hora: int | None) -> dict:
+    """Relieve y campos del modelo a 3 km para la vista 3D (grilla 70×35, fila 0 = sur)."""
+    d = cargar_corrida(c)
+    st = static()
+    times = d['times'].astype(str)
+    if hora is None:
+        idx = np.where(times == c.referencia)[0]
+        hora = int(idx[0]) if len(idx) else 0
+    hora = min(max(hora, 0), len(times) - 1)
+    Y, Yb = d['Y'][hora], d['Yb'][hora]
+    r = lambda a, n=2: np.round(np.asarray(a, np.float64), n).ravel().tolist()  # noqa: E731
+    return dict(corrida=c.id, fuente=c.fuente, hora=hora, utc=times[hora],
+                lima=_dia_hora(utc_a_lima(times[hora])), filas=int(Y.shape[0]), cols=int(Y.shape[1]),
+                lat=[float(st['wrf_lats'].min()), float(st['wrf_lats'].max())],
+                lon=[float(st['wrf_lons'].min()), float(st['wrf_lons'].max())],
+                dem=r(st['dem'], 0), t=r(Y[..., 1] - 273.15), rh=r(Y[..., 0], 1), u=r(Y[..., 2]), v=r(Y[..., 3]),
+                t_base=r(Yb[..., 1] - 273.15), riesgo=r(d['bu'], 1))
+
+
+@app.get('/api/corridas/{cid}/escena')
+def escena(cid: int, hora: int | None = Query(None, ge=0, le=1000),
+           u: Usuario = Depends(usuario_actual), db: Session = Depends(get_db)):
+    return _escena(corrida_o_404(db, cid if cid > 0 else None), hora)
+
+
+@app.get('/api/publico/escena')
+def escena_publica(db: Session = Depends(get_db)):
+    """Escena 3D de la última corrida para la portada: solo campos del modelo y relieve, sin datos de productores."""
+    c = ultima_corrida(db)
+    if not c:
+        raise HTTPException(404, 'No hay corridas todavía')
+    return _escena(c, None)
+
+
 @app.get('/api/salud')
 def salud(db: Session = Depends(get_db)):
     c = ultima_corrida(db)

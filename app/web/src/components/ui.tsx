@@ -5,10 +5,10 @@ import { NIVEL_UI } from '@/lib/api';
 export function Marca({ className = 'h-7 w-7' }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-      <path d="M3 26 C8 25 11 13 16 6 C21 13 24 25 29 26" fill="none" stroke="#97683F" strokeWidth="1.6" strokeLinecap="round" />
-      <path d="M8 26 C11 25 13 17 16 12 C19 17 21 25 24 26" fill="none" stroke="#97683F" strokeWidth="1.3" strokeLinecap="round" opacity=".7" />
-      <path d="M13 9.5 L16 6 L19 9.5" fill="none" stroke="#3B6B7D" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="16" cy="24" r="2.2" fill="#4C7A4D" />
+      <path d="M3 26 C8 25 11 13 16 6 C21 13 24 25 29 26" fill="none" stroke="#7CC8FF" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M8 26 C11 25 13 17 16 12 C19 17 21 25 24 26" fill="none" stroke="#7CC8FF" strokeWidth="1.3" strokeLinecap="round" opacity=".7" />
+      <path d="M13 9.5 L16 6 L19 9.5" fill="none" stroke="#5EEAD4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="16" cy="24" r="2.2" fill="#34D399" />
     </svg>
   );
 }
@@ -29,8 +29,8 @@ export function Cargando({ texto = 'Cargando' }: { texto?: string }) {
   return (
     <div className="flex items-center gap-3 p-6 text-puna" role="status">
       <svg viewBox="0 0 24 24" className="h-5 w-5 animate-spin" aria-hidden="true">
-        <circle cx="12" cy="12" r="9" fill="none" stroke="#D5DBD6" strokeWidth="2" />
-        <path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="#3B6B7D" strokeWidth="2" strokeLinecap="round" />
+        <circle cx="12" cy="12" r="9" fill="none" stroke="#1A2235" strokeWidth="2" />
+        <path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="#5EEAD4" strokeWidth="2" strokeLinecap="round" />
       </svg>
       {texto}…
     </div>

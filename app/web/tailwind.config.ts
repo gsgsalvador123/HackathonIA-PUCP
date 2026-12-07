@@ -1,29 +1,43 @@
 import type { Config } from 'tailwindcss';
 
-// Paleta de carta topográfica: nieve y papel, tinta, pardo de curvas de nivel, azul glaciar.
+// Paleta "glaciar nocturno": fondo azul noche, texto claro, acento azul hielo (curva) y turquesa (glaciar).
+// Los nombres de los tokens se mantienen para no tocar cada componente.
 const config: Config = {
   content: ['./src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
-        nieve: '#ECEFEC',
-        papel: '#F8F9F7',
-        tinta: { DEFAULT: '#1E2A27', suave: '#3E4D48' },
-        puna: { DEFAULT: '#6B7A72', clara: '#A7B2AB', linea: '#D5DBD6' },
-        curva: { DEFAULT: '#97683F', clara: '#C9A783' },
-        glaciar: { DEFAULT: '#3B6B7D', claro: '#DCE8EC', oscuro: '#274A57' },
-        alto: { DEFAULT: '#B23A22', claro: '#F6E3DE' },
-        medio: { DEFAULT: '#BF8418', claro: '#F7EDD6' },
-        bajo: { DEFAULT: '#4C7A4D', claro: '#E2ECE0' },
-        helada: { DEFAULT: '#4A3A9C', claro: '#E6E3F4' },
+        nieve: '#070A12',
+        papel: '#0D1220',
+        tinta: { DEFAULT: '#E9EEF7', suave: '#B3BDCF' },
+        puna: { DEFAULT: '#8290A8', clara: '#4A5670', linea: '#1A2235' },
+        curva: { DEFAULT: '#7CC8FF', clara: '#3E7FB0' },
+        glaciar: { DEFAULT: '#5EEAD4', claro: '#0B2A2A', oscuro: '#99F6E4' },
+        alto: { DEFAULT: '#FF6B5B', claro: '#2E1218' },
+        medio: { DEFAULT: '#FBBF24', claro: '#2B2210' },
+        bajo: { DEFAULT: '#34D399', claro: '#0C2420' },
+        helada: { DEFAULT: '#C4B5FD', claro: '#1B1838' },
       },
       fontFamily: {
         sans: ['var(--f-sans)', 'system-ui', 'sans-serif'],
-        rotulo: ['var(--f-rotulo)', 'var(--f-sans)', 'sans-serif'],
+        rotulo: ['var(--f-sans)', 'system-ui', 'sans-serif'],
+        mono: ['var(--f-mono)', 'ui-monospace', 'monospace'],
         topo: ['var(--f-topo)', 'Georgia', 'serif'],
       },
-      borderRadius: { DEFAULT: '5px' },
-      boxShadow: { hoja: '0 1px 0 rgba(30,42,39,.06), 0 8px 24px -12px rgba(30,42,39,.25)' },
+      borderRadius: { DEFAULT: '4px' },
+      boxShadow: { hoja: '0 0 0 1px rgba(124,200,255,.03), 0 18px 40px -24px rgba(0,0,0,.9)' },
+      keyframes: {
+        subir: { '0%': { opacity: '0', transform: 'translateY(18px)' }, '100%': { opacity: '1', transform: 'none' } },
+        parpadeo: { '0%,49%': { opacity: '1' }, '50%,100%': { opacity: '0' } },
+        barrido: { '0%': { transform: 'translateX(-100%)' }, '100%': { transform: 'translateX(100%)' } },
+        pulso: { '0%,100%': { opacity: '.35' }, '50%': { opacity: '1' } },
+      },
+      animation: {
+        subir: 'subir .7s cubic-bezier(.2,.7,.2,1) both',
+        parpadeo: 'parpadeo 1s steps(1) infinite',
+        barrido: 'barrido 2.4s ease-in-out infinite',
+        pulso: 'pulso 2.2s ease-in-out infinite',
+      },
     },
   },
   plugins: [],
