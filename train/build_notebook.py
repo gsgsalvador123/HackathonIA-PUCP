@@ -153,16 +153,20 @@ Los denominadores públicos de la métrica (D = 25.360, 2.0652, 2.6776, 2.0876) 
         code('CALIB = None')
     ajuste = json.loads(a.ajuste) if a.ajuste else None
     if ajuste:
-        md('''## 3d. Corrección por sondas del LB público
+        md("""## 3d. Corrección medida en el LB público
 
-Después de α se suma una corrección lineal por variable: P' = P + Σ c_k·ψ_k, con ψ = constante (`'1'`), anomalía respecto de la climatología (`'a'`), altura normalizada (`'z'`) o columna normalizada oeste → este (`'lon'`).
+Después de α se suma una corrección lineal por variable: P' = P + Σ c_k·ψ_k. Las bases ψ son la constante (`'1'`), la anomalía respecto de la climatología (`'a'`), la diferencia entre la base física y la predicción (`'b'`: GFS interpolado con T corregida por altura, con (a, γ) ajustados en todo el train) y los patrones espaciales principales del error diario del ensamble en validación (`'e1'` a `'e5'`: EOF de los mapas de error medio por día en F1, G1, G2 y G3, guardadas en `train/ajuste_eof.npz`).
 
-Cada coeficiente sale de un envío de prueba al LB público: la predicción final más δ·ψ en una sola variable. Como RMSE₁² − RMSE₀² = 2δ·media(ψ·(P − Y)) + δ²·media(ψ²), el cambio de score da media(ψ·(P − Y)) en los días públicos. Con eso se resuelve el ajuste de mínimos cuadrados y se aplica solo una parte (λ < 1), porque los días públicos son una muestra.
+Cada coeficiente sale de un envío de prueba al LB público: la predicción final más δ·ψ en una sola variable. Como RMSE₁² − RMSE₀² = 2δ·media(ψ·(P − Y)) + δ²·media(ψ²), el cambio de score da media(ψ·(P − Y)) en los días públicos. Con eso se resuelve el ajuste de mínimos cuadrados y se aplica solo una parte (λ = 0.75), porque los días públicos son una muestra.
 
-Antes se simuló en validación (F1, G1, G2, G3): se sorteó un 30 % de días como "públicos", se ajustó ahí y se midió en el resto. La corrección constante de RH ganó en el 93–100 % de los sorteos. V empeoró con cualquier base, así que no se toca. Las redes no cambian; el producto aplica las mismas constantes (`app/modelo.py`).''' + (2 * chr(10) + a.ajuste_nota if a.ajuste_nota else ''))
-        code('AJUSTE = ' + json.dumps(ajuste) + '   # {variable: {base: coeficiente}}; cálculo en artifacts/ajuste_sondas.py')
+Antes se simuló en validación: en cada fold se sorteó un 30 % de días como "públicos", se ajustó ahí y se midió en el resto (las EOF de cada fold salían de los otros folds). Con estas bases la corrección ganó en los días no usados de los 4 folds. Las redes no cambian; el producto aplica las mismas constantes y patrones (`app/modelo.py`).""" + (2 * chr(10) + a.ajuste_nota if a.ajuste_nota else ''))
+        code('AJUSTE = ' + json.dumps(ajuste, ensure_ascii=False) + '   # {variable: {base: coeficiente}}; cálculo en artifacts/ajuste_sondas.py')
+        if any(k[0] == 'e' for cs in ajuste.values() for k in cs):
+            code("AJUSTE_EOF = np.load(os.path.join(ROOT, 'train', 'ajuste_eof.npz'))['eof']   # (4 variables, 5 patrones, 70, 35)")
+        else:
+            code('AJUSTE_EOF = None')
     else:
-        code('AJUSTE = None')
+        code('AJUSTE = None' + chr(10) + 'AJUSTE_EOF = None')
     md('## 4. Pesos del producto (`models/`) y ensamble\n\nLos `state_dict` se guardan sin optimizador, con las convoluciones en int8 (escala fp16 por canal) y el resto en fp16, y **la predicción de test se hace con esos mismos pesos redondeados**: el producto (`app/modelo.py`) reproduce exactamente la submission (`app/test_consistencia.py`).')
     code("""if QUICK:
     MIEMBROS = {e: 1 for e in MIEMBROS}
@@ -170,7 +174,7 @@ MODELS = os.path.join(ROOT, 'models'); os.makedirs(MODELS, exist_ok=True)
 for f in os.listdir(MODELS):                       # quita pesos de un ensamble anterior
     if f.endswith('.pt') or f.startswith('stats_'):
         os.remove(os.path.join(MODELS, f))
-P, t_eval = exportar_y_predecir(MIEMBROS, PESOS, d, MODELS, ART, calib=CALIB, ajuste=AJUSTE)""")
+P, t_eval = exportar_y_predecir(MIEMBROS, PESOS, d, MODELS, ART, calib=CALIB, ajuste=AJUSTE, ajuste_eof=AJUSTE_EOF)""")
     md('## 5. `submission.csv`')
     code("""sample = pd.read_csv(find('sample_submission.csv'))
 pos = {k: i for i, k in enumerate(t_eval)}

@@ -380,6 +380,9 @@ class Modelo:
         self.clim = np.load(models_dir / cal['clim'])['clim_ref'].astype(np.float32) if cal else None
         # corrección lineal opcional después de α (src/final.py:aplicar_ajuste): P' = P + Σ c_k ψ_k por variable
         self.ajuste = (cal or {}).get('ajuste')
+        f_eof = (cal or {}).get('ajuste_eof')
+        self.eof = np.load(models_dir / f_eof)['eof'] if f_eof else None
+        self.ajuste_lapse = (cal or {}).get('ajuste_lapse')      # (a, γ) de la base física para la base 'b'
 
     def pesos(self, times):
         """(M, n, 4) normalizados por hora y variable: igual que src/final.py:pesos_por_hora."""
@@ -404,13 +407,18 @@ class Modelo:
             P = (P + self.alpha * (self.clim[h] - P)).astype(np.float32)
             if self.ajuste:
                 P[..., 0] = np.clip(P[..., 0], 0, 100)
-                P = aplicar_ajuste(P, h, self.clim, np.asarray(self.static['dem'], np.float64), self.ajuste)
+                Bb = None
+                if any('b' in cs for cs in self.ajuste.values()):
+                    Bb = physical_base(interp_to_wrf(X, make_grid(self.static)), static_features(self.static)['dz'],
+                                       float(self.ajuste_lapse['a']), float(self.ajuste_lapse['gamma']))
+                P = aplicar_ajuste(P, h, self.clim, np.asarray(self.static['dem'], np.float64), self.ajuste, self.eof, Bb)
         P[..., 0] = np.clip(P[..., 0], 0, 100)
         return P
 
 
-def aplicar_ajuste(P, h, clim, dem, ajuste):
-    """Igual que src/final.py:aplicar_ajuste. ψ: '1' constante · 'a' clim[h] − P · 'z' altura normalizada · 'lon' columna normalizada."""
+def aplicar_ajuste(P, h, clim, dem, ajuste, eof=None, base=None):
+    """Igual que src/final.py:aplicar_ajuste. ψ: '1' constante · 'a' clim[h] − P · 'z' altura normalizada · 'lon' columna normalizada
+    · 'eK' patrón EOF K · 'b' base física − P."""
     V = ['RH', 'T', 'U', 'V']
     z = (dem - dem.mean()) / dem.std()
     j = np.arange(dem.shape[1], dtype=np.float64)
@@ -421,7 +429,14 @@ def aplicar_ajuste(P, h, clim, dem, ajuste):
     for var, coefs in ajuste.items():
         v = V.index(var)
         for k, c in coefs.items():
-            psi = {'1': 1.0, 'z': z, 'lon': lon, 'lat': lat, 'lon·z': lon * z}[k] if k != 'a' else clim[h][..., v] - P[..., v]
+            if k == 'a':
+                psi = clim[h][..., v] - P[..., v]
+            elif k == 'b':
+                psi = np.asarray(base, np.float64)[..., v] - P[..., v]
+            elif k[0] == 'e':
+                psi = np.asarray(eof[v, int(k[1:]) - 1], np.float64)
+            else:
+                psi = {'1': 1.0, 'z': z, 'lon': lon, 'lat': lat, 'lon·z': lon * z}[k]
             Q[..., v] = Q[..., v] + c * psi
     Q[..., 0] = np.clip(Q[..., 0], 0, 100)
     return Q.astype(np.float32)

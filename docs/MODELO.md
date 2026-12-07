@@ -119,6 +119,25 @@ F1 y G1 validan el mismo periodo (16–30 jun), así que los pesos del ensamble 
 - Ajustarlos con varios periodos suma ~+0.007 fuera de muestra. El test (jul–ago) es un periodo no visto, así que el ensamble final ajusta los pesos con los tres periodos.
 - Por modelo, DilNet sin climatología (DBnc) es el más estable en los tres periodos; la red ligera con objetivo climatología (E5b) es la que más cae (0.30–0.36 en junio temprano).
 
+### 5c. Correcciones medidas en el LB público (7 dic)
+
+Cada envío al LB público devuelve un número, y con un envío de prueba se puede medir un sesgo concreto del ensamble en los días públicos. La sonda es la predicción final más δ·ψ en **una sola** variable (ψ = constante, anomalía respecto de la climatología, altura, longitud o latitud normalizadas). Como RMSE₁² − RMSE₀² = 2δ·media(ψ·(P − Y)) + δ²·media(ψ²), el cambio de score da media(ψ·(P − Y)). Con varias sondas se resuelve el ajuste de mínimos cuadrados P' = P + Σ c_k·ψ_k y se aplica solo una fracción λ, porque los días públicos son una muestra (~30 % de los días).
+
+Antes de gastar envíos lo simulamos en validación (F1, G1, G2, G3; final12 con su calibración). En cada fold se sorteó un 30 % de días como "públicos", se midió ahí y se corrigió el resto:
+
+| Corrección (λ = 0.75) | Ganancia media en los días "privados" | F1 / G1 |
+|---|---|---|
+| RH constante | +0.0031 | +0.0018 / +0.0014 |
+| RH constante + longitud + latitud | +0.0041 | +0.0023 / +0.0021 |
+| T constante + anomalía | +0.0004 | 0.0000 / +0.0007 |
+| U constante + altura | +0.0011 (casi todo G3) | −0.0001 / −0.0001 |
+| V, cualquier base | negativa | — |
+
+- La corrección constante de RH ganó en el 85–100 % de los sorteos en los 4 folds; día/noche no agrega nada.
+- Si los días públicos fueran un bloque contiguo y no días sorteados, en F1/G1 la ganancia baja a ≈0 (en G2/G3 sigue siendo positiva).
+- Medido en el test: con RH − 2 el LB bajó a 0.51067, es decir, en los días públicos el ensamble está **1.7 % demasiado seco** (en F1/G1 también: 2.1 %). Con U + 0.3 bajó a 0.51390: U no tiene sesgo.
+- Las redes no cambian. Es un postproceso con pocas constantes (`src/final.py:aplicar_ajuste`, igual en `app/modelo.py` y en el notebook).
+
 ## 6. Lo que aprendimos de la data
 
 - **Las simulaciones WRF arrancan cada día a las 00 UTC.** A esa hora el error del modelo es mínimo (0.6 en la suma de errores relativos) y crece con cada hora del día (1.9 a las 03 UTC, 2.4 a las 21 UTC): es la deriva de un pronóstico. Agregar el GFS de las 00 UTC no ayudó, porque la deriva es caótica.

@@ -19,7 +19,7 @@ import torch
 
 from .config import get_config
 from .data import ROOT, fold_masks, load, windows
-from .features import (add_derived, climatology, solar, fit_lapse, interp_to_wrf, make_grid, mos_features, physical_base,
+from .features import (add_derived, climatology, solar, orografia, fit_lapse, interp_to_wrf, make_grid, mos_features, physical_base,
                        ridge_fit, ridge_predict, stack_static, static_features, x_stats)
 from .losses import make_loss
 from .metric import D as D_, eval_mask, hour, official_score, relative_score
@@ -146,11 +146,21 @@ def prepare(cfg, fold, d=None):
     sd_y = (Ytr[trn] - Rtr[trn]).std((0, 1, 2)).astype(np.float32)
 
     mu_v, sd_v = Ytr[trn].mean((0, 1, 2)), Ytr[trn].std((0, 1, 2))   # para normalizar inputs aux
-    def aux_of(t, B):
+    O_tr = O_te = oro_stats = None
+    if 'oro' in cfg.aux:                     # viento del GFS contra el relieve (t y t−1), normalizado con el train del fold
+        O_tr = orografia(It_tr, windows(It_tr, ttr, (1,))[:, 0], st)
+        O_te = orografia(It_te, windows(It_te, tte, (1,))[:, 0], st)
+        mu_o, sd_o = O_tr[trn].mean((0, 2, 3), keepdims=True), O_tr[trn].std((0, 2, 3), keepdims=True)
+        O_tr, O_te = (O_tr - mu_o) / sd_o, (O_te - mu_o) / sd_o
+        oro_stats = dict(mu=mu_o.ravel(), sd=sd_o.ravel())
+    def aux_of(t, B, O=None):
         parts = []
         for a in cfg.aux:
             if a == 'sol':                       # geometría solar: ya está en escala ~0-1
                 parts.append(solar(t, st))
+                continue
+            if a == 'oro':
+                parts.append(O)
                 continue
             src = {'clim': clim_ref[hour(t)], 'base': B}[a]
             parts.append(((src - mu_v) / sd_v).transpose(0, 3, 1, 2))
@@ -169,9 +179,9 @@ def prepare(cfg, fold, d=None):
     return dict(
         trn=trn, val=val, ttr=ttr, tte=tte, Ytr=Ytr, grid=grid,
         static=stack_static(st, cfg.static_feats), Wtr=Wtr, Wte=Wte, Rtr=Rtr, Rte=Rte,
-        Atr=aux_of(ttr, Btr), Ate=aux_of(tte, Bte), sd_y=sd_y, clim=clim, clim_ref=clim_ref,
+        Atr=aux_of(ttr, Btr, O_tr), Ate=aux_of(tte, Bte, O_te), sd_y=sd_y, clim=clim, clim_ref=clim_ref,
         days=days_to_end(ttr, trn),
-        stats=dict(mu_x=mu_x, sd_x=sd_x, sd_y=sd_y, lapse=lapse, mu_v=mu_v, sd_v=sd_v), mos=mos,
+        stats=dict(mu_x=mu_x, sd_x=sd_x, sd_y=sd_y, lapse=lapse, mu_v=mu_v, sd_v=sd_v, oro=oro_stats), mos=mos,
     )
 
 
@@ -409,7 +419,8 @@ def run(cfg, fold, seed, d=None, save=True, verbose=True):
         if len(ival):
             np.savez(os.path.join(ART, 'oof', f'{tag}.npz'), P=P[m_val], times=tval[m_val])
         np.savez(os.path.join(ART, 'test', f'{tag}.npz'), P=Pte[m_te], times=p['tte'][m_te])
-        st = {k: (v if not isinstance(v, np.ndarray) else v.tolist()) for k, v in p['stats'].items()}
+        lista = lambda v: v.tolist() if isinstance(v, np.ndarray) else v
+        st = {k: ({kk: lista(vv) for kk, vv in v.items()} if isinstance(v, dict) else lista(v)) for k, v in p['stats'].items()}
         with open(os.path.join(ART, 'logs', f'{tag}.json'), 'w') as f:
             json.dump(dict(res, hist=hist, stats=st), f, indent=1, default=float)
     if verbose and 'score' in res:

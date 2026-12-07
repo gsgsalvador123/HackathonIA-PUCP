@@ -286,3 +286,5 @@ for _e in ('E5b', 'TBnc', 'SBnc', 'SBdia', 'DBnc', 'DBdia'):
 # DANN: alineación adversarial de rasgos entre el train y el periodo a predecir (solo entradas, sin etiquetas)
 for _a, _n in ((1e-3, '3'), (1e-2, '2'), (1e-1, '1')):
     EXPS['SBdiaDA' + _n] = dict(EXPS['SBdia'], da_w=_a)
+# 7 dic: viento del GFS contra el relieve (componente que sube la ladera en t y t−1 + |viento|·TPI) como input fino
+EXPS.update({'SBo': dict(EXPS['SBnc'], aux=('base', 'oro')), 'DBo': dict(EXPS['DBnc'], aux=('base', 'oro'))})
