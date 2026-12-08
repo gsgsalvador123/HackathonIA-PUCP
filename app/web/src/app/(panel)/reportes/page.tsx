@@ -38,7 +38,7 @@ const hora = (iso: string) => new Date(iso).toLocaleString('es-PE', { timeZone: 
 function Opcion({ activo, deshabilitado, titulo, ayuda, onClick }: { activo: boolean; deshabilitado?: boolean; titulo: string; ayuda: string; onClick: () => void }) {
   return (
     <button type="button" role="radio" aria-checked={activo} disabled={deshabilitado} onClick={onClick}
-      className={`flex min-h-[56px] w-full items-center gap-3 rounded border px-3 py-2 text-left transition-colors disabled:opacity-50 ${activo ? 'border-curva bg-glaciar-claro' : 'border-puna-linea bg-papel hover:border-curva/40'}`}>
+      className={`flex min-h-[56px] w-full items-center gap-3 rounded border px-3 py-2 text-left transition-colors disabled:opacity-50 ${activo ? 'border-curva bg-curva/10' : 'border-puna-linea bg-papel hover:border-curva/40'}`}>
       <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${activo ? 'border-curva' : 'border-puna-clara'}`}>
         {activo && <span className="h-2.5 w-2.5 rounded-full bg-curva" />}
       </span>
@@ -132,7 +132,7 @@ export default function Reportes() {
             {lista.map((x) => (
               <li key={x.id}>
                 <button onClick={() => setSel(x.id)} aria-current={x.id === sel ? 'true' : undefined}
-                  className={`flex w-full items-center gap-3 rounded-tarjeta border bg-papel p-3 text-left transition-colors ${x.id === sel ? 'border-curva ring-2 ring-marca-lima' : 'border-puna-linea hover:border-curva/40'}`}>
+                  className={`flex w-full items-center gap-3 rounded-tarjeta border bg-papel p-3 text-left transition-colors ${x.id === sel ? 'border-curva ring-2 ring-curva/30' : 'border-puna-linea hover:border-curva/40'}`}>
                   {x.foto
                     ? <img src={`/api/reportes/${x.id}/foto`} alt="" className="h-12 w-12 shrink-0 rounded object-cover" />
                     : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded bg-nieve text-puna">—</span>}
@@ -206,7 +206,7 @@ export default function Reportes() {
                     <input className="campo mt-1" maxLength={200} value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Ej.: Retira las hojas con manchas" />
                   </label>
                   <label className={`mt-3 flex min-h-[44px] items-center gap-3 rounded border border-puna-linea px-3 ${ve !== 'confirmado' ? 'opacity-50' : ''}`}>
-                    <input type="checkbox" className="h-5 w-5 accent-[#0E2A1F]" disabled={ve !== 'confirmado'} checked={ve === 'confirmado' && vecinos} onChange={(e) => setVecinos(e.target.checked)} />
+                    <input type="checkbox" className="h-5 w-5 accent-[#7CC8FF]" disabled={ve !== 'confirmado'} checked={ve === 'confirmado' && vecinos} onChange={(e) => setVecinos(e.target.checked)} />
                     <span><span className="block font-semibold">Avisar a las chacras vecinas</span>
                       <span className="block text-[12.5px] text-puna">{ve === 'confirmado' ? `${nVecinos ?? '…'} chacra(s) a favor del viento` : 'Se activa si eliges «Es rancha»'}</span></span>
                   </label>
@@ -254,7 +254,7 @@ export default function Reportes() {
 
       {/* P3b · Confirmación antes de enviar */}
       {confirmar && r && ve && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-marca/50 p-0 sm:items-center sm:p-4" onClick={() => setConfirmar(false)}>
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-nieve/80 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => setConfirmar(false)}>
           <div role="dialog" aria-modal="true" aria-labelledby="conf-t" className="w-full max-w-md rounded-t-tarjeta bg-papel p-5 shadow-hoja sm:rounded-tarjeta" onClick={(e) => e.stopPropagation()}>
             <h2 id="conf-t" className="text-[20px]">¿Enviar la respuesta?</h2>
             <ul className="mt-3 space-y-2 text-[14.5px]">

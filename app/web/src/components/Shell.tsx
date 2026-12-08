@@ -64,62 +64,62 @@ export default function Shell({ children, ancho = true }: { children: React.Reac
   return (
     <div className="min-h-screen lg:pl-[248px]">
       {/* Barra lateral (escritorio) */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col bg-marca text-marca-fondo lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r border-puna-linea bg-papel/85 text-tinta backdrop-blur lg:flex">
         <Link href="/" className="flex items-center gap-2.5 px-5 pb-6 pt-5">
           <Marca />
           <span className="leading-none">
             <span className="block font-rotulo text-[18px] font-bold tracking-[-0.01em]">RanchaAlerta</span>
-            <span className="block text-[12px] text-marca-fondo/60">Panel del técnico</span>
+            <span className="block text-[12px] text-puna">Panel del técnico</span>
           </span>
         </Link>
         <nav className="flex-1 space-y-1 overflow-y-auto px-3" aria-label="Principal">
           {NAV.map((n) => (
             <Link key={n.href} href={n.href} aria-current={activo(n.href) ? 'page' : undefined}
               className={`flex min-h-[44px] items-center gap-3 rounded px-3 text-[14.5px] font-medium transition-colors ${activo(n.href)
-                ? 'bg-marca-lima text-marca' : 'text-marca-fondo/80 hover:bg-white/5 hover:text-marca-fondo'}`}>
+                ? 'bg-curva/10 text-curva shadow-[inset_3px_0_0_#7CC8FF]' : 'text-tinta-suave hover:bg-curva/[0.05] hover:text-tinta'}`}>
               <Icono n={n.i} />{n.label}{n.contador && <Contador />}
             </Link>
           ))}
         </nav>
-        <div className="m-3 flex items-center gap-3 rounded bg-white/5 p-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-marca-lima font-rotulo text-[13px] font-bold text-marca">{iniciales}</span>
+        <div className="m-3 flex items-center gap-3 rounded border border-puna-linea bg-nieve/60 p-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-curva/15 font-rotulo text-[13px] font-bold text-curva">{iniciales}</span>
           <div className="min-w-0 flex-1 leading-tight">
             <p className="truncate text-[13.5px] font-semibold">{me?.nombre ?? ''}</p>
-            <p className="truncate text-[12px] text-marca-fondo/60">{me ? ROL[me.rol] ?? me.rol : ''}</p>
+            <p className="truncate text-[12px] text-puna">{me ? ROL[me.rol] ?? me.rol : ''}</p>
           </div>
-          <button onClick={salir} className="rounded px-2 py-1 text-[12px] text-marca-fondo/70 hover:text-marca-lima">Salir</button>
+          <button onClick={salir} className="rounded px-2 py-1 text-[12px] text-puna hover:text-curva">Salir</button>
         </div>
       </aside>
 
       {/* Barra superior (celular) */}
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-2.5 bg-marca px-4 text-marca-fondo lg:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-2.5 border-b border-puna-linea bg-papel/90 px-4 text-tinta backdrop-blur lg:hidden">
         <Marca className="h-7 w-7" />
         <span className="font-rotulo text-[17px] font-bold">RanchaAlerta</span>
-        <span className="ml-auto truncate text-[12px] text-marca-fondo/70">{me?.nombre ?? ''}</span>
+        <span className="ml-auto truncate text-[12px] text-puna">{me?.nombre ?? ''}</span>
       </header>
 
-      <main className={ancho ? 'aparece mx-auto max-w-[1400px] px-4 pb-24 pt-5 lg:px-8 lg:pb-10 lg:pt-7' : 'pb-16 lg:pb-0'}>{children}</main>
+      <main className={ancho ? 'aparece mx-auto max-w-[1400px] overflow-x-clip px-4 pb-24 pt-5 lg:px-8 lg:pb-10 lg:pt-7' : 'pb-16 lg:pb-0'}>{children}</main>
 
       {/* Barra inferior (celular): Resumen, Chacras, Reportes y Más */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid h-[60px] grid-cols-4 border-t border-puna-linea bg-papel pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Principal">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid h-[60px] grid-cols-4 border-t border-puna-linea bg-papel/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Principal">
         {NAV.filter((n) => INFERIOR.includes(n.href)).map((n) => (
           <Link key={n.href} href={n.href} aria-current={activo(n.href) ? 'page' : undefined}
             className={`relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-[11.5px] font-medium ${activo(n.href) ? 'text-curva' : 'text-puna'}`}>
-            <span className={`flex h-7 w-12 items-center justify-center rounded-full ${activo(n.href) ? 'bg-marca-lima' : ''}`}><Icono n={n.i} /></span>
+            <span className={`flex h-7 w-12 items-center justify-center rounded-full ${activo(n.href) ? 'bg-curva/15' : ''}`}><Icono n={n.i} /></span>
             {n.href === '/reportes' ? 'Reportes' : n.label}
             {n.contador && pendientes > 0 && <span className="absolute right-[22%] top-1 h-4 min-w-4 rounded-full bg-alto px-1 text-[10px] font-bold leading-4 text-white">{pendientes}</span>}
           </Link>
         ))}
         <button onClick={() => setMas(!mas)} aria-expanded={mas} aria-controls="menu-mas"
           className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-[11.5px] font-medium ${mas ? 'text-curva' : 'text-puna'}`}>
-          <span className={`flex h-7 w-12 items-center justify-center rounded-full ${mas ? 'bg-marca-lima' : ''}`}><Icono n="mas" /></span>Más
+          <span className={`flex h-7 w-12 items-center justify-center rounded-full ${mas ? 'bg-curva/15' : ''}`}><Icono n="mas" /></span>Más
         </button>
       </nav>
       {mas && (
-        <div className="fixed inset-0 z-20 bg-marca/40 lg:hidden" onClick={() => setMas(false)}>
-          <nav id="menu-mas" className="absolute inset-x-0 bottom-[60px] rounded-t-tarjeta bg-papel p-3 shadow-hoja" aria-label="Más secciones" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-20 bg-nieve/70 lg:hidden" onClick={() => setMas(false)}>
+          <nav id="menu-mas" className="absolute inset-x-0 bottom-[60px] rounded-t-tarjeta border border-puna-linea bg-papel p-3 shadow-hoja" aria-label="Más secciones" onClick={(e) => e.stopPropagation()}>
             {NAV.filter((n) => !INFERIOR.includes(n.href)).map((n) => (
-              <Link key={n.href} href={n.href} className={`flex min-h-[52px] items-center gap-3 rounded px-3 text-[16px] ${activo(n.href) ? 'bg-nieve font-semibold text-curva' : 'text-tinta'}`}>
+              <Link key={n.href} href={n.href} className={`flex min-h-[52px] items-center gap-3 rounded px-3 text-[16px] ${activo(n.href) ? 'bg-curva/10 font-semibold text-curva' : 'text-tinta'}`}>
                 <Icono n={n.i} />{n.label}
               </Link>
             ))}

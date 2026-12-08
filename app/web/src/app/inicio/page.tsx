@@ -46,7 +46,7 @@ export default function Inicio() {
   }, [escena]);
 
   return (
-    <div className="tema-marca relative min-h-screen overflow-x-hidden bg-nieve text-tinta">
+    <div className="relative min-h-screen overflow-x-hidden">
       {/* Navegación */}
       <header className="fixed inset-x-0 top-0 z-40 border-b border-puna-linea/70 bg-nieve/70 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-6 px-5">

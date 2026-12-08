@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw, ImageFont
 from . import settings as S
 
 DIR = Path(S.DATA_DIR) / "media"
-MARCA, LIMA_C = (14, 42, 31), (198, 242, 94)
+MARCA, LIMA_C = (10, 16, 32), (124, 200, 255)   # azul noche y azul hielo de la marca
 TXT, TXT2, FONDO = (17, 27, 33), (84, 101, 111), (255, 255, 255)
 NIVEL = {'ALTO': ((211, 47, 47), (253, 227, 225), '▲'), 'MEDIO': ((201, 138, 0), (255, 241, 204), '●'),
          'BAJO': ((46, 125, 50), (226, 243, 228), '✓')}

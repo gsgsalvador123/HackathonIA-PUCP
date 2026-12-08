@@ -653,7 +653,8 @@ def simulador_escenario(data: EscenarioIn, u: Usuario = Depends(requiere('supera
         if data.tipo == 'rancha_sin_ventana':
             res['ventana'] = []
         elif not res.get('ventana'):             # ejemplo de ventana si el pronóstico no trae ninguna
-            ini = datetime.now(LIMA).replace(hour=7, minute=0, second=0, microsecond=0, tzinfo=None) + timedelta(days=1)
+            ref = utc_a_lima(B.ultima_corrida(db).referencia).replace(tzinfo=None)   # mañana según la corrida
+            ini = ref.replace(hour=7, minute=0, second=0, microsecond=0) + timedelta(days=1)
             res['ventana'] = [dict(inicio=ini.isoformat(), fin=(ini + timedelta(hours=3)).isoformat(), horas=3,
                                    viento_kmh=7.0, t_media=12.0, texto='')]
         falso = RiesgoParcelaDia(nivel=res['rancha']['nivel'], resultado=res)
@@ -664,7 +665,8 @@ def simulador_escenario(data: EscenarioIn, u: Usuario = Depends(requiere('supera
         h = res.get('helada') or {}
         if h.get('nivel') not in ('ALERTA', 'VIGILANCIA'):
             res['helada'] = {**h, 'nivel': 'ALERTA', 't_min': min(h.get('t_min', -1.0), -1.0),
-                             'hora': h.get('hora') or datetime.now(LIMA).replace(hour=5, tzinfo=None).isoformat()}
+                             'hora': h.get('hora') or (utc_a_lima(B.ultima_corrida(db).referencia).replace(
+                                 tzinfo=None, hour=5, minute=0, second=0, microsecond=0) + timedelta(days=1)).isoformat()}
         falso = RiesgoParcelaDia(nivel=r.nivel, resultado=res)
         nh = B.nivel_helada(falso)
         t = datetime.fromisoformat(res['helada']['hora'])

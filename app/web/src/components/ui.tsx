@@ -1,14 +1,14 @@
 import type { Nivel } from '@/lib/api';
 import { NIVEL_UI } from '@/lib/api';
 
-/** Marca: cuadro lima con un nevado de curvas de nivel y la chacra al pie. */
+/** Marca: curvas de nivel de un nevado y la chacra al pie (azul hielo y turquesa). */
 export function Marca({ className = 'h-8 w-8' }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="#C6F25E" />
-      <path d="M5 24 C9 23 12 13 16 7.5 C20 13 23 23 27 24" fill="none" stroke="#0E2A1F" strokeWidth="1.9" strokeLinecap="round" />
-      <path d="M10 24 C12.5 23 14 17 16 13.5 C18 17 19.5 23 22 24" fill="none" stroke="#0E2A1F" strokeWidth="1.5" strokeLinecap="round" opacity=".55" />
-      <circle cx="16" cy="22.6" r="2" fill="#0E2A1F" />
+      <path d="M3 26 C8 25 11 13 16 6 C21 13 24 25 29 26" fill="none" stroke="#7CC8FF" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M8 26 C11 25 13 17 16 12 C19 17 21 25 24 26" fill="none" stroke="#7CC8FF" strokeWidth="1.3" strokeLinecap="round" opacity=".7" />
+      <path d="M13 9.5 L16 6 L19 9.5" fill="none" stroke="#5EEAD4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="16" cy="24" r="2.2" fill="#34D399" />
     </svg>
   );
 }
@@ -25,7 +25,7 @@ export function NivelTag({ nivel, corto = false }: { nivel: Nivel | null; corto?
 }
 
 const HELADA_UI: Record<string, { txt: string; cls: string; forma: string }> = {
-  ALERTA: { txt: 'ALTO', cls: 'bg-helada text-white', forma: '▲' },
+  ALERTA: { txt: 'ALTO', cls: 'bg-helada text-nieve', forma: '▲' },
   VIGILANCIA: { txt: 'MEDIO', cls: 'bg-helada-claro text-helada', forma: '●' },
 };
 
@@ -40,15 +40,20 @@ export function HeladaTag({ nivel }: { nivel?: string | null }) {
   );
 }
 
-/** Franja oscura con una sola cifra y la acción principal. */
+/** Franja principal: una sola cifra y la acción, sobre curvas de nivel animadas. */
 export function Hero({ cifra, titulo, texto, children }: { cifra: number | string; titulo: string; texto?: string; children?: React.ReactNode }) {
   return (
-    <section className="relative grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 overflow-hidden rounded-tarjeta bg-marca px-5 py-4 text-marca-fondo sm:flex sm:gap-5 sm:px-6 sm:py-5">
-      <div className="pointer-events-none absolute -right-10 -top-16 h-56 w-56 rounded-full border-[18px] border-marca-lima/10" />
-      <span className="font-rotulo text-[44px] font-bold leading-none text-marca-lima tabular-nums sm:text-[56px]">{cifra}</span>
+    <section className="relative grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 overflow-hidden rounded-tarjeta border border-curva/20 bg-gradient-to-r from-curva/[0.10] via-papel/90 to-papel/80 px-5 py-4 shadow-hoja backdrop-blur-sm sm:flex sm:gap-6 sm:px-6 sm:py-5">
+      <svg className="pointer-events-none absolute -right-6 -top-10 h-[220px] w-[420px] opacity-40" viewBox="0 0 420 220" aria-hidden="true">
+        {[0, 1, 2, 3, 4, 5].map((k) => (
+          <path key={k} d={`M0 ${200 - k * 8} C90 ${195 - k * 10} 150 ${90 + k * 14} 230 ${40 + k * 18} S360 ${150 - k * 6} 420 ${120 - k * 4}`}
+            fill="none" stroke={k % 2 ? '#5EEAD4' : '#7CC8FF'} strokeWidth="1" opacity={0.25 + k * 0.08} />
+        ))}
+      </svg>
+      <span className="font-rotulo text-[44px] font-bold leading-none text-curva tabular-nums [text-shadow:0_0_28px_rgba(124,200,255,.45)] sm:text-[56px]">{cifra}</span>
       <div className="relative min-w-0 flex-1">
         <p className="font-rotulo text-[18px] font-semibold leading-tight sm:text-[20px]">{titulo}</p>
-        {texto && <p className="mt-1 hidden text-[14px] text-marca-fondo/70 sm:block">{texto}</p>}
+        {texto && <p className="mt-1 hidden text-[14px] text-tinta-suave sm:block">{texto}</p>}
       </div>
       {children && <div className="relative col-span-2 sm:col-span-1 [&>*]:w-full sm:[&>*]:w-auto">{children}</div>}
     </section>
@@ -60,7 +65,7 @@ export function Cargando({ texto = 'Cargando' }: { texto?: string }) {
     <div className="flex items-center gap-3 p-6 text-puna" role="status">
       <svg viewBox="0 0 24 24" className="h-5 w-5 animate-spin" aria-hidden="true">
         <circle cx="12" cy="12" r="9" fill="none" stroke="#ECE6DA" strokeWidth="2" />
-        <path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="#0E2A1F" strokeWidth="2" strokeLinecap="round" />
+        <path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="#5EEAD4" strokeWidth="2" strokeLinecap="round" />
       </svg>
       {texto}…
     </div>
@@ -68,7 +73,7 @@ export function Cargando({ texto = 'Cargando' }: { texto?: string }) {
 }
 
 export function Nota({ children }: { children: React.ReactNode }) {
-  return <p className="border-l-2 border-marca-lima pl-3 text-[13px] leading-relaxed text-puna">{children}</p>;
+  return <p className="border-l-2 border-curva-clara pl-3 text-[13px] leading-relaxed text-puna">{children}</p>;
 }
 
 export function Vacio({ titulo, children }: { titulo: string; children?: React.ReactNode }) {

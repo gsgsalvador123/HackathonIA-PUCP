@@ -1,7 +1,7 @@
 import type { Config } from 'tailwindcss';
 
-// Colores del documento de diseño (RanchaAlerta Diseño UX/UI): panel claro (#F3EFE6, bordes #ECE6DA, marca
-// #0E2A1F y lima #C6F25E). Portada y login usan el tema de marca oscuro (.tema-marca en globals.css).
+// Paleta "glaciar nocturno": fondo azul noche, texto claro, acento azul hielo (curva) y turquesa (glaciar).
+// Del documento de diseño se toman la estructura, el semáforo con forma (▲ ● ✓) y los tamaños táctiles.
 // Los valores viven en variables CSS (canales RGB) para que Tailwind admita opacidad: bg-papel/80.
 const v = (n: string) => `rgb(var(--c-${n}) / <alpha-value>)`;
 const config: Config = {
@@ -20,17 +20,17 @@ const config: Config = {
         bajo: { DEFAULT: v('bajo'), claro: v('bajo-claro') },
         helada: { DEFAULT: v('helada'), claro: v('helada-claro') },
         lluvia: { DEFAULT: '#1B4C80', claro: '#D8E4F2' },
-        marca: { DEFAULT: '#0E2A1F', lima: '#C6F25E', fondo: '#F3EFE6', borde: '#ECE6DA' },
+        marca: { DEFAULT: '#0A1020', lima: '#7CC8FF', fondo: '#E9EEF7', borde: '#1A2235' },
         wa: { burbuja: '#D9FDD3', fondo: '#EFEAE2', boton: '#027EB5', barra: '#F0F2F5' },
       },
       fontFamily: {
         sans: ['var(--f-sans)', 'system-ui', 'sans-serif'],
-        rotulo: ['var(--f-rotulo)', 'system-ui', 'sans-serif'],
+        rotulo: ['var(--f-sans)', 'system-ui', 'sans-serif'],
         mono: ['var(--f-mono)', 'ui-monospace', 'monospace'],
         topo: ['var(--f-topo)', 'Georgia', 'serif'],
       },
-      borderRadius: { DEFAULT: '12px', tarjeta: '18px' },
-      boxShadow: { hoja: '0 1px 2px rgba(14,42,31,.04), 0 8px 24px -16px rgba(14,42,31,.18)' },
+      borderRadius: { DEFAULT: '6px', tarjeta: '10px' },
+      boxShadow: { hoja: '0 0 0 1px rgba(124,200,255,.03), 0 18px 40px -24px rgba(0,0,0,.9)' },
       keyframes: {
         subir: { '0%': { opacity: '0', transform: 'translateY(18px)' }, '100%': { opacity: '1', transform: 'none' } },
         parpadeo: { '0%,49%': { opacity: '1' }, '50%,100%': { opacity: '0' } },

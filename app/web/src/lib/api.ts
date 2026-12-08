@@ -149,9 +149,9 @@ export const mapaUrl = (corrida: number, capa: string, hora: number, fuente: 'mo
     : `/api/corridas/${corrida}/mapa.png?capa=${capa}&hora=${hora}&fuente=${fuente}`;
 
 export const NIVEL_UI: Record<Nivel, { texto: string; corto: string; color: string; fondo: string; hex: string; forma: string }> = {
-  APLICAR: { texto: 'ALTO · conviene aplicar', corto: 'ALTO', color: 'text-alto', fondo: 'bg-alto-claro', hex: '#D32F2F', forma: '▲' },
-  VIGILAR: { texto: 'MEDIO · vigilar', corto: 'MEDIO', color: 'text-medio', fondo: 'bg-medio-claro', hex: '#C98A00', forma: '●' },
-  'NO HACE FALTA': { texto: 'BAJO · no hace falta', corto: 'BAJO', color: 'text-bajo', fondo: 'bg-bajo-claro', hex: '#2E7D32', forma: '✓' },
+  APLICAR: { texto: 'ALTO · conviene aplicar', corto: 'ALTO', color: 'text-alto', fondo: 'bg-alto-claro', hex: '#FF6B5B', forma: '▲' },
+  VIGILAR: { texto: 'MEDIO · vigilar', corto: 'MEDIO', color: 'text-medio', fondo: 'bg-medio-claro', hex: '#FBBF24', forma: '●' },
+  'NO HACE FALTA': { texto: 'BAJO · no hace falta', corto: 'BAJO', color: 'text-bajo', fondo: 'bg-bajo-claro', hex: '#34D399', forma: '✓' },
 };
 
 export const VARIEDADES: Record<string, string> = { yungay: 'Yungay', canchan: 'Canchán', unica: 'Única', nativa: 'Nativa', otra: 'Otra' };

@@ -19,20 +19,20 @@ interface Props {
   className?: string;
 }
 
-// Base cartográfica clara: Esri World Light Gray (base + rótulos) y sombreado de relieve, sin clave.
+// Base cartográfica nocturna: Esri World Dark Gray (base + rótulos) y sombreado de relieve, sin clave.
 // Producción: teselas propias o proveedor con clave.
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
 const ESTILO: maplibregl.StyleSpecification = {
   version: 8,
   sources: {
-    base: { type: 'raster', tileSize: 256, maxzoom: 16, tiles: [`${ESRI}/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`],
+    base: { type: 'raster', tileSize: 256, maxzoom: 16, tiles: [`${ESRI}/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`],
       attribution: 'Mapa base © Esri, HERE, Garmin, © OpenStreetMap' },
-    rotulos: { type: 'raster', tileSize: 256, maxzoom: 16, tiles: [`${ESRI}/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}`] },
+    rotulos: { type: 'raster', tileSize: 256, maxzoom: 16, tiles: [`${ESRI}/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`] },
     relieve: { type: 'raster', tileSize: 256, maxzoom: 13, tiles: [`${ESRI}/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}`],
       attribution: 'Relieve © Esri' },
   },
   layers: [
-    { id: 'fondo', type: 'background', paint: { 'background-color': '#F3EFE6' } },
+    { id: 'fondo', type: 'background', paint: { 'background-color': '#070A12' } },
     { id: 'base', type: 'raster', source: 'base', paint: { 'raster-opacity': 0.9 } },
     { id: 'relieve', type: 'raster', source: 'relieve', paint: { 'raster-opacity': 0.28, 'raster-brightness-max': 0.5 } },
     { id: 'rotulos', type: 'raster', source: 'rotulos', paint: { 'raster-opacity': 0.85 } },
@@ -64,14 +64,14 @@ export default function Mapa({ meta, capa = 'riesgo', hora = 0, fuente = 'modelo
         if (!m.getStyle()) return;
         m.addSource('curvas', { type: 'geojson', data: g });
         m.addLayer({ id: 'curvas', type: 'line', source: 'curvas',
-          paint: { 'line-color': '#0E2A1F', 'line-width': ['case', ['get', 'maestra'], 1.1, 0.45], 'line-opacity': ['case', ['get', 'maestra'], 0.45, 0.16] } });
+          paint: { 'line-color': '#7CC8FF', 'line-width': ['case', ['get', 'maestra'], 1.1, 0.45], 'line-opacity': ['case', ['get', 'maestra'], 0.45, 0.16] } });
       }).catch(() => null);
       m.addSource('extra', { type: 'geojson', data: geo ?? { type: 'FeatureCollection', features: [] } });
       m.addLayer({ id: 'extra-lineas', type: 'line', source: 'extra', filter: ['==', ['geometry-type'], 'LineString'],
-        paint: { 'line-color': '#D32F2F', 'line-width': 1.6, 'line-dasharray': [2, 1.5] } });
+        paint: { 'line-color': '#FF6B5B', 'line-width': 1.6, 'line-dasharray': [2, 1.5] } });
       m.addLayer({ id: 'extra-puntos', type: 'circle', source: 'extra', filter: ['==', ['geometry-type'], 'Point'],
-        paint: { 'circle-radius': 7, 'circle-stroke-width': 2, 'circle-stroke-color': '#FFFFFF',
-          'circle-color': ['match', ['get', 'estado'], 'confirmado', '#D32F2F', 'descartado', '#8696A0', '#C98A00'] } });
+        paint: { 'circle-radius': 7, 'circle-stroke-width': 2, 'circle-stroke-color': '#070A12',
+          'circle-color': ['match', ['get', 'estado'], 'confirmado', '#FF6B5B', 'descartado', '#4A5670', '#FBBF24'] } });
       listo.current = true;
       m.fire('ra:listo');
     });
@@ -120,16 +120,16 @@ export default function Mapa({ meta, capa = 'riesgo', hora = 0, fuente = 'modelo
     marcas.current.forEach((x) => x.remove());
     marcas.current = parcelas.map((p) => {
       const nivel = nivelDe ? nivelDe(p) : p.nivel;
-      const color = colorDe ? colorDe(p) : nivel ? NIVEL_UI[nivel].hex : '#8696A0';
+      const color = colorDe ? colorDe(p) : nivel ? NIVEL_UI[nivel].hex : '#8290A8';
       const el = document.createElement('button');
       el.type = 'button';
       const sel = seleccion === p.id;
-      el.style.cssText = `width:${sel ? 18 : 13}px;height:${sel ? 18 : 13}px;background:${color};border:2px solid #FFFFFF;`
-        + `outline:${sel ? '2px solid #0E2A1F' : 'none'};border-radius:2px;transform:rotate(45deg);cursor:pointer;box-shadow:0 0 10px ${color}99`;
+      el.style.cssText = `width:${sel ? 18 : 13}px;height:${sel ? 18 : 13}px;background:${color};border:2px solid #070A12;`
+        + `outline:${sel ? '2px solid #7CC8FF' : 'none'};border-radius:2px;transform:rotate(45deg);cursor:pointer;box-shadow:0 0 10px ${color}99`;
       el.setAttribute('aria-label', `${p.nombre}, ${p.altitud} m`);
       el.onclick = (e) => { e.stopPropagation(); onSelect?.(p.id); };
       const pop = new maplibregl.Popup({ offset: 12, closeButton: false });
-      pop.setHTML(`<span style="font-weight:600">${p.nombre.replace(/[<>&]/g, '')}</span><br><span style="color:#54656F;font-size:12px">${p.altitud} m</span>`);
+      pop.setHTML(`<span style="font-family:var(--f-topo);font-style:italic">${p.nombre.replace(/[<>&]/g, '')}</span><br><span style="color:#8290A8;font-size:12px;font-family:var(--f-mono)">${p.altitud} m</span>`);
       el.onmouseenter = () => pop.setLngLat([p.lon, p.lat]).addTo(m);
       el.onmouseleave = () => pop.remove();
       return new maplibregl.Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(m);
@@ -140,7 +140,7 @@ export default function Mapa({ meta, capa = 'riesgo', hora = 0, fuente = 'modelo
     const m = mapa.current;
     if (!m || !elegir) return;
     if (elegir.lat == null || elegir.lon == null) { pin.current?.remove(); pin.current = null; return; }
-    if (!pin.current) pin.current = new maplibregl.Marker({ color: '#0E2A1F' }).setLngLat([elegir.lon, elegir.lat]).addTo(m);
+    if (!pin.current) pin.current = new maplibregl.Marker({ color: '#7CC8FF' }).setLngLat([elegir.lon, elegir.lat]).addTo(m);
     else pin.current.setLngLat([elegir.lon, elegir.lat]);
   }, [elegir]);
 

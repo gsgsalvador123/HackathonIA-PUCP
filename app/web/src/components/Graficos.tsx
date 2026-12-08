@@ -2,7 +2,7 @@
 
 interface Linea { valores: number[]; color: string; etiqueta: string; punteada?: boolean }
 
-export function Serie({ tiempos, lineas, unidad, alto = 150, refIdx, banda, bandaColor = '#2E7D32' }: {
+export function Serie({ tiempos, lineas, unidad, alto = 150, refIdx, banda, bandaColor = '#34D399' }: {
   tiempos: string[]; lineas: Linea[]; unidad: string; alto?: number; refIdx?: number; banda?: [number, number]; bandaColor?: string;
 }) {
   const W = 760, H = alto, pl = 40, pr = 10, pt = 12, pb = 22;
@@ -20,21 +20,21 @@ export function Serie({ tiempos, lineas, unidad, alto = 150, refIdx, banda, band
       {banda && <rect x={pl} width={W - pl - pr} y={y(banda[1])} height={y(banda[0]) - y(banda[1])} fill={bandaColor} opacity="0.09" />}
       {ticks.map((v) => (
         <g key={v}>
-          <line x1={pl} x2={W - pr} y1={y(v)} y2={y(v)} stroke="#ECE6DA" strokeDasharray="2 3" />
-          <text x={pl - 6} y={y(v) + 3} textAnchor="end" fontSize="10" fill="#54656F">{v.toFixed(0)}</text>
+          <line x1={pl} x2={W - pr} y1={y(v)} y2={y(v)} stroke="#1A2235" strokeDasharray="2 3" />
+          <text x={pl - 6} y={y(v) + 3} textAnchor="end" fontSize="10" fill="#8290A8">{v.toFixed(0)}</text>
         </g>
       ))}
       {dias.map(({ t, i }) => (
         <g key={t}>
-          <line x1={x(i)} x2={x(i)} y1={pt} y2={H - pb} stroke="#ECE6DA" />
-          <text x={x(i) + 3} y={H - 6} fontSize="10" fill="#54656F">{t.slice(8, 10)}/{t.slice(5, 7)}</text>
+          <line x1={x(i)} x2={x(i)} y1={pt} y2={H - pb} stroke="#1A2235" />
+          <text x={x(i) + 3} y={H - 6} fontSize="10" fill="#8290A8">{t.slice(8, 10)}/{t.slice(5, 7)}</text>
         </g>
       ))}
       {refIdx !== undefined && refIdx >= 0 && (
         <g>
-          <rect x={x(refIdx)} y={pt} width={W - pr - x(refIdx)} height={H - pt - pb} fill="#C6F25E" opacity="0.18" />
-          <line x1={x(refIdx)} x2={x(refIdx)} y1={pt} y2={H - pb} stroke="#0E2A1F" strokeWidth="1.2" />
-          <text x={x(refIdx) + 4} y={pt + 9} fontSize="10" fill="#0E2A1F">pronóstico</text>
+          <rect x={x(refIdx)} y={pt} width={W - pr - x(refIdx)} height={H - pt - pb} fill="#5EEAD4" opacity="0.05" />
+          <line x1={x(refIdx)} x2={x(refIdx)} y1={pt} y2={H - pb} stroke="#5EEAD4" strokeWidth="1.2" />
+          <text x={x(refIdx) + 4} y={pt + 9} fontSize="10" fill="#5EEAD4">pronóstico</text>
         </g>
       )}
       {lineas.map((l) => (
@@ -42,7 +42,7 @@ export function Serie({ tiempos, lineas, unidad, alto = 150, refIdx, banda, band
           strokeDasharray={l.punteada ? '4 3' : undefined} strokeLinejoin="round"
           points={l.valores.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')} />
       ))}
-      <text x={4} y={pt + 2} fontSize="10" fill="#54656F">{unidad}</text>
+      <text x={4} y={pt + 2} fontSize="10" fill="#8290A8">{unidad}</text>
     </svg>
   );
 }
@@ -55,7 +55,7 @@ export function Barras({ datos, umbral }: { datos: { etiqueta: string; valor: nu
         <div key={d.etiqueta} className="flex flex-1 flex-col items-center gap-1">
           <span className="dato text-[12px] text-puna">{d.valor}</span>
           <div className="w-full rounded-t-[2px]" title={`${d.valor} unidades`}
-            style={{ height: `${Math.max(3, (d.valor / max) * 78)}px`, background: d.futuro ? '#A9C7E8' : '#1B4C80' }} />
+            style={{ height: `${Math.max(3, (d.valor / max) * 78)}px`, background: d.futuro ? '#2F5560' : '#7CC8FF' }} />
           <span className="text-[11px] text-puna">{d.etiqueta}</span>
         </div>
       ))}

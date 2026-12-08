@@ -658,12 +658,13 @@ def _activos(db):
     return db.query(Agricultor).filter_by(activo=True, estado_bot='activo').all()
 
 
-def _ventana_kw(r: RiesgoParcelaDia) -> dict | None:
+def _ventana_kw(db, r: RiesgoParcelaDia) -> dict | None:
     v = r.resultado.get('ventana') or []
     if not v:
         return None
     t0, t1 = datetime.fromisoformat(v[0]['inicio']), datetime.fromisoformat(v[0]['fin'])
-    hoy = datetime.now(LIMA).date()
+    c = ultima_corrida(db)
+    hoy = (utc_a_lima(c.referencia) if c else datetime.now(LIMA)).date()
     dia = 'hoy' if t0.date() == hoy else 'mañana' if t0.date() == hoy + timedelta(days=1) else DIAS_LARGO[t0.weekday()]
     return dict(dia=dia.capitalize(), ini=_hora_txt(t0), fin=_hora_txt(t1))
 
@@ -672,7 +673,7 @@ def mensaje_rancha(db, ag, p, r, rp) -> tuple[str, str, dict] | None:
     """Elige el aviso de rancha según el cambio de nivel y la ventana (o None si no hay nada que avisar)."""
     nv, ant = nivel_rancha(r), (nivel_rancha(rp) if rp else None)
     orden = {'BAJO': 0, 'MEDIO': 1, 'ALTO': 2}
-    vk = _ventana_kw(r)
+    vk = _ventana_kw(db, r)
     extra = {'imagen': imagen_franja(db, p, r, 'Riesgo de rancha'), 'pie': PIE_SENAMHI}
     datos = dict(ag.datos_bot or {})
     if ant is None or orden[nv] > orden[ant]:
@@ -725,7 +726,7 @@ def enviar_alertas(db, solo_cambios: bool = True) -> int:
 def params_alerta(db, r: RiesgoParcelaDia) -> list[str]:
     """Variables de la plantilla de Meta `alerta_rancha`: fecha, nivel, porqué, ventana."""
     nv = nivel_rancha(r)
-    vk = _ventana_kw(r)
+    vk = _ventana_kw(db, r)
     vent = f"{vk['dia']} de {vk['ini']} a {vk['fin']}" if vk else 'sin un buen momento en los próximos 2 días'
     return [_fecha_corta(db), f'{EMOJI[nv]} {nv}', r.resultado.get('porque', ''), vent]
 

@@ -44,7 +44,7 @@ export default function Panel() {
     const t = setTimeout(() => { api.escena(meta.id, hora).then(setEscena).catch(() => null); }, 180);
     return () => clearTimeout(t);
   }, [vista, meta, hora]);
-  const marcas = useMemo(() => (parcelas ?? []).map((p) => ({ lat: p.lat, lon: p.lon, color: p.nivel ? NIVEL_UI[p.nivel].hex : '#8696A0' })), [parcelas]);
+  const marcas = useMemo(() => (parcelas ?? []).map((p) => ({ lat: p.lat, lon: p.lon, color: p.nivel ? NIVEL_UI[p.nivel].hex : '#8290A8' })), [parcelas]);
 
   const irA = useCallback((id: number) => router.push(`/chacras/${id}`), [router]);
   const refIdx = useMemo(() => (meta ? meta.horas.findIndex((h) => h.utc === meta.referencia) : 0), [meta]);

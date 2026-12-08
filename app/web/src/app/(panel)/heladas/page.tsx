@@ -8,7 +8,7 @@ import { Cargando, Hero, Nota } from '@/components/ui';
 
 const Mapa = dynamic(() => import('@/components/Mapa'), { ssr: false, loading: () => <Cargando texto="Cargando el mapa" /> });
 
-const color = (t: number | null | undefined) => t == null ? '#8696A0' : t <= 0 ? '#1565C0' : t <= 2 ? '#A9C7E8' : '#8696A0';
+const color = (t: number | null | undefined) => t == null ? '#8290A8' : t <= 0 ? '#A78BFA' : t <= 2 ? '#5EEAD4' : '#4A5670';
 
 export default function PaginaHeladas() {
   const [h, setH] = useState<Heladas | null>(null);

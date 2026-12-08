@@ -28,7 +28,7 @@ export default function Login() {
   };
 
   return (
-    <div className="tema-marca relative grid min-h-screen bg-nieve text-tinta lg:grid-cols-[1.3fr_1fr]">
+    <div className="relative grid min-h-screen lg:grid-cols-[1.3fr_1fr]">
       <section className="relative hidden overflow-hidden border-r border-puna-linea lg:block">
         {escena
           ? <div className="absolute inset-0"><Relieve3D escena={escena} capa="relieve" className="h-full w-full" interactivo={false} lectura={false} /></div>

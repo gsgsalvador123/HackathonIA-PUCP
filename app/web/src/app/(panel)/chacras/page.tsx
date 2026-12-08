@@ -62,7 +62,7 @@ export default function Chacras() {
 
       <Hero cifra={visitar} titulo={visitar === 1 ? 'chacra conviene visitar mañana' : 'chacras conviene visitar mañana'}
         texto="Las primeras de la lista: pedidos de hablar con la técnica, fotos sin revisar, rancha ALTO y posible helada.">
-        {ruta.length > 0 && <span className="rounded-full bg-marca-lima px-3 py-1 text-[13px] font-bold text-marca">{ruta.length} en tu ruta de mañana</span>}
+        {ruta.length > 0 && <span className="rounded-full bg-curva/15 px-3 py-1 text-[13px] font-bold text-curva">{ruta.length} en tu ruta de mañana</span>}
       </Hero>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {ind.map((x) => (
