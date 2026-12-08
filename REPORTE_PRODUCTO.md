@@ -29,7 +29,7 @@ Un **ensamble de 60 redes convolucionales de doble entrada**, con pesos por vari
 |---|---|
 | Arquitectura | Ensamble de 60 redes con pesos por variable: 40 ligeras de doble rama (0.2–0.6 M parámetros c/u), 14 DilNet (1.1 M c/u) y 6 U-Net residuales (10 M c/u) |
 | Parámetros / tamaño de los pesos | ≈ 91 M parámetros · 98 MB (convoluciones en int8 con escala por canal, el resto en fp16; `models/`) |
-| Score en el leaderboard público | **0.51704** antes de las correcciones medidas en el LB (starter: 0.428; una sola arquitectura con 10 semillas: 0.479) |
+| Score en el leaderboard público | **0.51987** con las correcciones medidas en el LB; 0.51704 sin ellas (starter: 0.428; una sola arquitectura con 10 semillas: 0.479) |
 | Score en tu validación local | Ensamble: 0.505 en F1, 16–30 jun (starter: 0.436) |
 | Tiempo de inferencia (24 horas de pronóstico) y hardware | ~19 s en la CPU de una laptop (30 h de GFS, incluye el contexto temporal) |
 
