@@ -107,12 +107,15 @@ def base_ajuste(X, static, lapse):
 
 
 def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', seeds_desde=0, calib=None, ajuste=None,
-                        ajuste_eof=None, ajuste_dh=None):
+                        ajuste_eof=None, ajuste_dh=None, ajuste_alt=None):
     """miembros: {exp: n_semillas}; pesos: {exp: [wRH, wT, wU, wV]}. Devuelve (P_test_eval, times_eval).
     calib: [αRH, αT, αU, αV] opcional → P' = P + α·(C[h] − P), con C = climatología horaria del train completo
     (la del sample_submission). α sale de los denominadores públicos de la métrica (ver docs/MODELO.md).
     ajuste: corrección lineal opcional después de α (ver aplicar_ajuste); ajuste_eof: (4, 5, 70, 35) si usa bases 'e1'…'e5';
-    ajuste_dh: (4, 24, 70, 35) si usa la base 'dh'. Ambos se guardan en models/ajuste_eof.npz."""
+    ajuste_dh: (4, 24, 70, 35) si usa la base 'dh'. Ambos se guardan en models/ajuste_eof.npz.
+    ajuste_alt: segundo juego de coeficientes (2.ª final de Kaggle) aplicado a la misma predicción; si se da, devuelve además
+    P_test_eval con ese ajuste. El producto usa solo `ajuste`."""
+    assert ajuste_alt is None or ajuste, 'ajuste_alt necesita ajuste'
     # Inferencia en FP32 exacto: TF32 (activo por defecto en GPUs Ampere/Ada) difiere hasta ~0.01 de la CPU
     torch.backends.cudnn.allow_tf32 = False
     torch.backends.cuda.matmul.allow_tf32 = False
@@ -174,11 +177,15 @@ def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', se
             Pte[..., 0] = np.clip(Pte[..., 0], 0, 100); Pchk[..., 0] = np.clip(Pchk[..., 0], 0, 100)
             dem = np.asarray(d['static']['dem'], np.float64)
             Bte = Bchk = None
-            if any('b' in cs for cs in ajuste.values()):
+            if any('b' in cs for aj in (ajuste, ajuste_alt or {}) for cs in aj.values()):
                 st_ = d['static']
                 lapse = fit_lapse(interp_to_wrf(d['Xtr'], make_grid(st_)), d['Ytr'], static_features(st_)['dz'])
                 Bte, Bchk = base_ajuste(d['Xte'][m_te], st_, lapse), base_ajuste(d['Xtr'][check_idx], st_, lapse)
                 conf['calibracion']['ajuste_lapse'] = dict(a=float(lapse['a']), gamma=float(lapse['gamma']))
+            if ajuste_alt:
+                Pte_alt = aplicar_ajuste(Pte, hour(d['tte'][m_te]), C, dem, ajuste_alt, ajuste_eof, Bte, ajuste_dh)
+                conf['calibracion']['ajuste_alternativo'] = {v: {k: float(c) for k, c in cs.items()} for v, cs in ajuste_alt.items()}
+                conf['calibracion']['nota_ajuste_alternativo'] = '2.ª final de Kaggle (submission_alternativa.csv); el producto usa "ajuste"'
             Pte = aplicar_ajuste(Pte, hour(d['tte'][m_te]), C, dem, ajuste, ajuste_eof, Bte, ajuste_dh)
             Pchk = aplicar_ajuste(Pchk, hour(d['ttr'][check_idx]), C, dem, ajuste, ajuste_eof, Bchk, ajuste_dh)
             extra = {k: np.asarray(x, np.float32) for k, x in (('eof', ajuste_eof), ('dh', ajuste_dh)) if x is not None}
@@ -197,6 +204,9 @@ def exportar_y_predecir(miembros, pesos, d, models_dir, art_dir, fold='full', se
         json.dump(conf, f, indent=1, ensure_ascii=False)
     tot = sum(os.path.getsize(os.path.join(models_dir, x)) for x in os.listdir(models_dir))
     print(f'models/ = {tot / 1e6:.1f} MB')
+    if ajuste_alt:
+        Pte_alt[..., 0] = np.clip(Pte_alt[..., 0], 0, 100)
+        return Pte, d['tte'][m_te], Pte_alt.astype(np.float32)
     return Pte, d['tte'][m_te]
 
 

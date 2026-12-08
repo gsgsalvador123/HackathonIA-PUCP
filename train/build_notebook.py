@@ -47,6 +47,8 @@ def main():
     ap.add_argument('--teacher-member', action='append', default=[], help='EXP:semillas del profesor')
     ap.add_argument('--ajuste', help='JSON {var: {base: coef}} de la corrección por sondas del LB (opcional)')
     ap.add_argument('--ajuste-nota', default='', help='texto de la celda que explica el ajuste')
+    ap.add_argument('--ajuste-alt', help='JSON del ajuste de la 2.ª final de Kaggle (sale en submission_alternativa.csv)')
+    ap.add_argument('--ajuste-alt-nota', default='', help='texto de la celda que explica la 2.ª final')
     a = ap.parse_args()
     wj = json.loads(Path(a.weights).read_text())
     W = {e: w for e, w in zip(wj['exps'], wj['W'])}
@@ -171,6 +173,14 @@ Antes se simuló en validación: en cada fold se sorteó un 30 % de días como "
             code('AJUSTE_DH = None')
     else:
         code('AJUSTE = None' + chr(10) + 'AJUSTE_EOF = None' + chr(10) + 'AJUSTE_DH = None')
+    alt = json.loads(a.ajuste_alt) if a.ajuste_alt else None
+    if alt:
+        md('''## 3e. Segunda final de Kaggle
+
+Kaggle toma la mejor de las 2 finales elegidas en el LB privado. La segunda es la misma predicción con otro juego de coeficientes, solo distinto en U. ''' + a.ajuste_alt_nota + '''
+
+Se escribe en `submission_alternativa.csv`; el producto (`app/`) usa el ajuste de la primera.''')
+    code('AJUSTE_ALT = ' + (json.dumps(alt, ensure_ascii=False) + '   # 2.ª final: mismos pesos, otro ajuste' if alt else 'None'))
     md('## 4. Pesos del producto (`models/`) y ensamble\n\nLos `state_dict` se guardan sin optimizador, con las convoluciones en int8 (escala fp16 por canal) y el resto en fp16, y **la predicción de test se hace con esos mismos pesos redondeados**: el producto (`app/modelo.py`) reproduce exactamente la submission (`app/test_consistencia.py`).')
     code("""if QUICK:
     MIEMBROS = {e: 1 for e in MIEMBROS}
@@ -178,8 +188,10 @@ MODELS = os.path.join(ROOT, 'models'); os.makedirs(MODELS, exist_ok=True)
 for f in os.listdir(MODELS):                       # quita pesos de un ensamble anterior
     if f.endswith('.pt') or f.startswith('stats_'):
         os.remove(os.path.join(MODELS, f))
-P, t_eval = exportar_y_predecir(MIEMBROS, PESOS, d, MODELS, ART, calib=CALIB, ajuste=AJUSTE, ajuste_eof=AJUSTE_EOF,
-                               ajuste_dh=AJUSTE_DH)""")
+_r = exportar_y_predecir(MIEMBROS, PESOS, d, MODELS, ART, calib=CALIB, ajuste=AJUSTE, ajuste_eof=AJUSTE_EOF,
+                         ajuste_dh=AJUSTE_DH, ajuste_alt=AJUSTE_ALT)
+P, t_eval = _r[0], _r[1]
+P_ALT = _r[2] if AJUSTE_ALT else None""")
     md('## 5. `submission.csv`')
     code("""sample = pd.read_csv(find('sample_submission.csv'))
 pos = {k: i for i, k in enumerate(t_eval)}
@@ -194,6 +206,13 @@ sub.to_csv('submission.csv', index=False)
 with zipfile.ZipFile('submission.zip', 'w', zipfile.ZIP_DEFLATED) as z:
     z.write('submission.csv')
 print(sub.shape, {v: (round(sub[v].min(), 1), round(sub[v].max(), 1)) for v in VARS}); sub.head()""")
+    if alt:
+        code("""alt = pd.DataFrame({'id': sample['id']})
+for k, v in enumerate(VARS):
+    alt[v] = P_ALT[ti, r_, c_, k].astype(np.float64).round(3)
+assert len(alt) == 646_800 and not alt[VARS].isna().any().any() and alt['RH'].between(0, 100).all()
+alt.to_csv('submission_alternativa.csv', index=False)
+print('submission_alternativa.csv (2.ª final) · diferencia máx. con submission.csv:', {v: round(float((alt[v] - sub[v]).abs().max()), 3) for v in VARS})""")
     out = Path(a.out) if a.out else RAIZ / 'train' / 'submission_notebook.ipynb'
     nb.metadata['kernelspec'] = {'name': 'python3', 'display_name': 'Python 3', 'language': 'python'}
     nbf.write(nb, out)
