@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const API = process.env.RA_API_URL || 'http://127.0.0.1:8000';
 const dev = process.env.NODE_ENV !== 'production';
-const basemap = 'https://tile.openstreetmap.org https://server.arcgisonline.com';
+const basemap = 'https://server.arcgisonline.com';
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,

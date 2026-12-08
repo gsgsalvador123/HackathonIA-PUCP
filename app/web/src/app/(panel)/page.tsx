@@ -2,122 +2,182 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, type Kpis, type Meta, type Nivel, type Parcela } from '@/lib/api';
-import { BarraNiveles, Cargando, NivelTag, Nota, Vacio } from '@/components/ui';
-import Operacion from '@/components/Operacion';
+import { useEffect, useMemo, useState } from 'react';
+import { api, NIVEL_UI, type Escena, type Parcela, type Resumen } from '@/lib/api';
+import { Cargando, Hero, NivelTag } from '@/components/ui';
 
-const Mapa = dynamic(() => import('@/components/Mapa'), { ssr: false, loading: () => <Cargando texto="Cargando el mapa" /> });
+const Relieve3D = dynamic(() => import('@/components/Relieve3D'), { ssr: false, loading: () => <Cargando texto="Cargando el relieve 3D" /> });
+const CAPAS_3D = [{ id: 'riesgo', l: 'Rancha' }, { id: 't', l: 'Temperatura' }, { id: 'rh', l: 'Humedad' }] as const;
 
-const CAPAS = [
-  { id: 'riesgo', label: 'Rancha', leyenda: 'Unidades de riesgo en 72 h', grad: 'linear-gradient(90deg,#2ea043,#eab308,#ea580c,#b91c1c)', rango: ['0', '14+'] },
-  { id: 'T', label: 'Temperatura', leyenda: '°C a 2 m', grad: 'linear-gradient(90deg,#313695,#4575b4,#faf8dc,#f46d43,#a50026)', rango: ['−6', '24'] },
-  { id: 'RH', label: 'Humedad', leyenda: '% a 2 m', grad: 'linear-gradient(90deg,#b4783c,#ebe1be,#78bedc,#0840a0)', rango: ['20', '100'] },
-  { id: 'viento', label: 'Viento', leyenda: 'm/s a 10 m', grad: 'linear-gradient(90deg,#f0f9e8,#7bccc4,#2b8cbe,#081d58)', rango: ['0', '8'] },
-];
+const ICONO_PEND: Record<string, { fondo: string; trazo: string; d: string }> = {
+  fotos: { fondo: 'bg-alto-claro', trazo: 'text-alto', d: 'M4 7h3l2-2h6l2 2h3v12H4zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6z' },
+  helada: { fondo: 'bg-helada-claro', trazo: 'text-helada', d: 'M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9' },
+  visitas: { fondo: 'bg-glaciar-claro', trazo: 'text-curva', d: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4' },
+};
 
-export default function Panel() {
-  const router = useRouter();
-  const [kpis, setKpis] = useState<Kpis | null>(null);
-  const [parcelas, setParcelas] = useState<Parcela[] | null>(null);
-  const [meta, setMeta] = useState<Meta | null>(null);
-  const [capa, setCapa] = useState('riesgo');
-  const [hora, setHora] = useState(0);
-  const [error, setError] = useState('');
+function saludo() {
+  const h = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Lima', hour: 'numeric', hour12: false }));
+  return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
+}
 
-  const cargar = useCallback(() => {
-    Promise.all([api.kpis(), api.parcelas(), api.meta()]).then(([k, p, m]) => {
-      setKpis(k); setParcelas(p); setMeta(m);
-      setHora(Math.max(0, m.horas.findIndex((h) => h.utc === m.referencia)));
-    }).catch((e) => setError(e.message));
+export default function ResumenPagina() {
+  const [r, setR] = useState<Resumen | null>(null);
+  const [me, setMe] = useState<{ nombre: string } | null>(null);
+  const [escena, setEscena] = useState<Escena | null>(null);
+  const [parcelas, setParcelas] = useState<Parcela[]>([]);
+  const [capa, setCapa] = useState<(typeof CAPAS_3D)[number]['id']>('riesgo');
+  useEffect(() => {
+    api.resumen().then(setR); api.me().then(setMe).catch(() => null);
+    api.escena().then(setEscena).catch(() => null); api.parcelas().then(setParcelas).catch(() => null);
   }, []);
-  useEffect(() => { cargar(); }, [cargar]);
+  const marcas = useMemo(() => parcelas.map((p) => ({ lat: p.lat, lon: p.lon, color: p.nivel ? NIVEL_UI[p.nivel].hex : '#8290A8' })), [parcelas]);
+  if (!r) return <Cargando />;
 
-  const irA = useCallback((id: number) => router.push(`/chacras/${id}`), [router]);
-  const refIdx = useMemo(() => (meta ? meta.horas.findIndex((h) => h.utc === meta.referencia) : 0), [meta]);
-  const cuenta = useMemo(() => {
-    const c: Record<Nivel, number> = { APLICAR: 0, VIGILAR: 0, 'NO HACE FALTA': 0 };
-    parcelas?.forEach((p) => { if (p.nivel) c[p.nivel] += 1; });
-    return c;
-  }, [parcelas]);
-
-  if (error) return error === 'No hay corridas todavía'
-    ? <Vacio titulo="Todavía no hay una corrida del modelo">Pide a un coordinador que corra el pronóstico de hoy desde Operación, o carga la demo con <code>python scripts/seed.py</code>.</Vacio>
-    : <Nota>{error}</Nota>;
-  if (!kpis || !parcelas || !meta) return <Cargando />;
-  const info = CAPAS.find((c) => c.id === capa)!;
-  const fuente = meta.fuente === 'demo' ? 'episodio de lluvias de fin de enero de 2026 (demo)' : meta.fuente === 'actual' ? 'pronóstico GFS de hoy' : meta.nota;
+  const nombre = (me?.nombre ?? '').replace('Ing. ', '').split(' ')[0];
+  const fecha = new Date().toLocaleDateString('es-PE', { timeZone: 'America/Lima', weekday: 'long', day: 'numeric', month: 'long' });
+  const total = r.pendientes.length + (r.bot.pidieron_hablar ? 1 : 0);
+  const max = Math.max(1, ...r.dias.map((d) => d.ALTO + d.MEDIO + d.BAJO));
+  const primera = r.pendientes[0];
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[380px_1fr]">
-      <aside className="space-y-5">
-        <section>
-          <h1>Hoy en tus chacras</h1>
-          <p className="mt-2 text-[17px] leading-relaxed">
-            {cuenta.APLICAR > 0
-              ? <>En <strong className="text-alto">{cuenta.APLICAR} de {parcelas.length}</strong> chacras conviene aplicar y {cuenta.VIGILAR} hay que vigilarlas.</>
-              : cuenta.VIGILAR > 0 ? <>Ninguna chacra necesita aplicar; {cuenta.VIGILAR} hay que vigilarlas.</>
-                : <>El clima no favorece la rancha en ninguna chacra.</>}
-          </p>
-          <div className="mt-3"><BarraNiveles n={cuenta} /></div>
-          <p className="mt-2 text-[13px] text-puna">Corrida del {kpis.corrida?.referencia_lima} (hora de Lima), {fuente}.</p>
-        </section>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-y border-puna-linea py-4">
-          {[['Productores activos', kpis.productores_activos], ['Alertas enviadas', kpis.alertas_enviadas],
-            ['Aplicaciones registradas', kpis.fumigaciones_reportadas], ['Reportes por revisar', kpis.reportes_pendientes]].map(([k, v]) => (
-            <div key={k as string}><dt className="text-[13px] text-puna">{k}</dt><dd className="dato text-[26px] font-semibold leading-none">{v}</dd></div>
-          ))}
-        </dl>
-        <section className="hoja">
-          <div className="flex items-baseline justify-between border-b border-puna-linea px-4 py-3">
-            <h2>Chacras por prioridad</h2>
-            <Link href="/chacras" className="text-sm text-glaciar hover:underline">Ver todas</Link>
-          </div>
-          <ul className="max-h-[420px] divide-y divide-puna-linea overflow-y-auto">
-            {parcelas.map((p) => (
-              <li key={p.id}>
-                <Link href={`/chacras/${p.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-white">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="mr-auto">
+          <h1>{saludo()}{nombre ? `, ${nombre}` : ''}</h1>
+          <p className="mt-1 text-puna first-letter:uppercase">{fecha}{r.corrida_lima ? ` · corrida del modelo de las ${r.corrida_lima}` : ''}</p>
+        </div>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+        <div className="min-w-0 space-y-5">
+          <Hero cifra={total} titulo={total === 1 ? 'cosa para hacer hoy' : 'cosas para hacer hoy'}
+            texto={total ? 'Lo urgente primero: los agricultores esperan tu respuesta y la helada se avisa en la tarde.' : 'No hay pendientes. El bot avisará si cambia el riesgo.'}>
+            {primera && <Link href={primera.href} className="boton-lima">{primera.tipo === 'fotos' ? 'Empezar por las fotos' : primera.accion} →</Link>}
+          </Hero>
+
+          <section className="hoja p-5">
+            <h2>Pendientes de hoy</h2>
+            <p className="text-[13px] text-puna">Ordenados por urgencia</p>
+            <ul className="mt-3 divide-y divide-puna-linea">
+              {r.bot.pidieron_hablar > 0 && (
+                <li className="flex items-center gap-3 py-3">
+                  <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded bg-alto-claro text-alto">
+                    <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-papel bg-alto" />☎
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <p className="topo truncate text-[16px]">{p.nombre}</p>
-                    <p className="truncate text-[13px] text-puna">{p.agricultor}, {p.altitud} m</p>
+                    <p className="font-semibold">{r.bot.pidieron_hablar} {r.bot.pidieron_hablar === 1 ? 'persona pidió' : 'personas pidieron'} hablar contigo</p>
+                    <p className="text-[13px] text-puna">Por WhatsApp, hoy</p>
                   </div>
-                  <div className="text-right"><NivelTag nivel={p.nivel} corto /><p className="dato text-[12px] text-puna">{p.acumulado ?? 0} u.</p></div>
-                </Link>
+                  <Link href="/chacras" className="boton-linea">Ver</Link>
+                </li>
+              )}
+              {r.pendientes.map((p) => {
+                const ic = ICONO_PEND[p.tipo];
+                return (
+                  <li key={p.tipo} className="flex items-center gap-3 py-3">
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded ${ic.fondo} ${ic.trazo}`}>
+                      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d={ic.d} /></svg>
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold">{p.titulo}</p>
+                      <p className="truncate text-[13px] text-puna">{p.texto}</p>
+                    </div>
+                    <Link href={p.href} className="boton-linea">{p.accion}</Link>
+                  </li>
+                );
+              })}
+              {total === 0 && <li className="py-6 text-center text-puna">Todo al día.</li>}
+            </ul>
+          </section>
+
+        </div>
+        <section className="hoja relative min-w-0 overflow-hidden p-0">
+          <div className="absolute left-4 top-4 z-10 flex flex-wrap items-center gap-2">
+            <span className="rotulo-mono text-curva">El valle hoy · 3 km</span>
+            <div className="flex max-w-full overflow-x-auto rounded border border-puna-linea bg-nieve/70 p-0.5 backdrop-blur">
+              {CAPAS_3D.map((c) => (
+                <button key={c.id} onClick={() => setCapa(c.id)} aria-pressed={capa === c.id}
+                  className={`rounded-[4px] px-2.5 py-1 text-[13px] font-medium ${capa === c.id ? 'bg-curva text-nieve' : 'text-puna hover:text-tinta'}`}>{c.l}</button>
+              ))}
+            </div>
+            <p className="w-full max-w-[360px] text-[12.5px] leading-snug text-tinta-suave">
+              Clima del modelo sobre los cerros reales; cada poste es una chacra, del color de su riesgo. <Link href="/mapa" className="font-semibold text-curva hover:underline">Abrir el mapa completo</Link>
+            </p>
+          </div>
+          {escena
+            ? <Relieve3D escena={escena} capa={capa} marcas={marcas} autoRotar className="h-[460px] xl:h-full xl:min-h-[520px]" />
+            : <div className="flex h-[460px] items-center justify-center"><Cargando texto="Cargando el relieve 3D" /></div>}
+
+        </section>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-3 [&>*]:min-w-0">
+        <section className="hoja p-5">
+          <div className="flex items-baseline gap-2">
+            <h2 className="mr-auto">Riesgo de rancha · próximos 3 días</h2>
+            <Link href="/chacras" className="text-[13px] font-semibold text-glaciar hover:underline">Ver chacras</Link>
+          </div>
+          <div className="mt-4 flex h-[190px] items-end justify-around gap-4">
+            {r.dias.map((d) => {
+              const seg = (n: number, cls: string, txt: string) => n > 0 && (
+                <div className={`flex items-center justify-center text-[13px] font-bold ${cls}`} style={{ height: `${(150 * n) / max}px`, minHeight: 20 }}>{n}<span className="sr-only"> {txt}</span></div>);
+              return (
+                <div key={d.etiqueta} className="flex w-full max-w-[90px] flex-col items-center gap-2">
+                  <div className="flex w-full flex-col overflow-hidden rounded-[6px]">
+                    {seg(d.ALTO, 'bg-alto text-nieve', 'en ALTO')}{seg(d.MEDIO, 'bg-medio text-nieve', 'en MEDIO')}{seg(d.BAJO, 'bg-bajo text-nieve', 'en BAJO')}
+                  </div>
+                  <span className="text-[13px] font-semibold">{d.etiqueta}</span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-3 text-[12.5px] font-semibold">
+            <span className="text-alto">▲ ALTO</span><span className="text-medio">● MEDIO</span><span className="text-bajo">✓ BAJO</span>
+          </div>
+          <p className="mt-2 text-[13px] text-puna">{r.frase}</p>
+        </section>
+        <section className="hoja p-5">
+          <div className="flex items-baseline gap-2">
+            <h2 className="mr-auto">Visitas de mañana · {r.visitas.length}</h2>
+            <Link href="/chacras" className="text-[13px] font-semibold text-glaciar hover:underline">Planificar</Link>
+          </div>
+          <p className="text-[13px] text-puna">Ruta sugerida por prioridad</p>
+          <ol className="mt-3 space-y-2">
+            {r.visitas.map((v, k) => (
+              <li key={v.id} className="flex items-center gap-3 rounded border border-puna-linea px-3 py-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-curva/40 bg-curva/10 text-[13px] font-bold text-curva">{k + 1}</span>
+                <div className="min-w-0 flex-1">
+                  <Link href={`/chacras/${v.id}`} className="font-semibold hover:underline">{v.agricultor.replace(' (ficticio)', '')}</Link>
+                  <p className="truncate text-[13px] text-puna">{v.caserio} · {v.motivos.join(' · ')}</p>
+                </div>
+                <NivelTag nivel={v.nivel} corto />
               </li>
             ))}
+            {r.visitas.length === 0 && <li className="py-4 text-center text-puna">No hay visitas sugeridas.</li>}
+          </ol>
+        </section>
+
+        <section className="hoja p-5">
+          <div className="flex items-baseline gap-2">
+            <h2 className="mr-auto">Lo que hizo el bot hoy</h2>
+            <Link href="/simulador" className="text-[13px] font-semibold text-glaciar hover:underline">Ver mensajes</Link>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <div><p className="font-rotulo text-[30px] font-bold leading-none">{r.bot.alertas}</p><p className="text-[13px] text-puna">alertas enviadas</p></div>
+            <div><p className="font-rotulo text-[30px] font-bold leading-none">{r.bot.pidieron_hablar}</p><p className="text-[13px] text-puna">pidieron hablar contigo</p></div>
+          </div>
+          <ul className="mt-4 space-y-2 text-[14px]">
+            {r.bot.eventos.map((e, i) => (
+              <li key={i} className="flex items-center gap-2">
+                <span className={`h-2 w-2 shrink-0 rounded-full ${e.urgente ? 'bg-alto' : 'bg-puna-clara'}`} aria-hidden="true" />
+                <span className={`min-w-0 flex-1 truncate ${e.urgente ? 'font-semibold' : ''}`}>{e.texto}</span>
+                <span className="dato text-[12px] text-puna">{e.t}</span>
+              </li>
+            ))}
+            {r.bot.eventos.length === 0 && <li className="text-puna">Hoy todavía no hubo movimiento.</li>}
           </ul>
         </section>
-      </aside>
-
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="inline-flex rounded border border-puna-linea bg-papel p-0.5" role="tablist" aria-label="Capa del mapa">
-            {CAPAS.map((c) => (
-              <button key={c.id} role="tab" aria-selected={capa === c.id} onClick={() => setCapa(c.id)}
-                className={`rounded-[3px] px-3 py-1.5 font-rotulo text-[15px] font-medium ${capa === c.id ? 'bg-tinta text-papel' : 'text-puna hover:text-tinta'}`}>
-                {c.label}
-              </button>
-            ))}
-          </div>
-          <div className="w-60">
-            <div className="h-2 rounded-[2px]" style={{ background: info.grad }} />
-            <div className="mt-1 flex justify-between text-[12px] text-puna"><span>{info.rango[0]}</span><span>{info.leyenda}</span><span>{info.rango[1]}</span></div>
-          </div>
-        </div>
-        <Mapa meta={meta} capa={capa} hora={hora} parcelas={parcelas} onSelect={irA} className="h-[calc(100vh-220px)] min-h-[460px]" />
-        {capa === 'riesgo' ? (
-          <p className="text-[13px] text-puna">Unidades de riesgo de rancha acumuladas en las 72 h siguientes al {meta.referencia_lima}, para una variedad susceptible. Las curvas pardas marcan cada 250 m de altitud.</p>
-        ) : (
-          <div className="flex items-center gap-4">
-            <input type="range" min={0} max={meta.horas.length - 1} value={hora} onChange={(e) => setHora(+e.target.value)}
-              className="flex-1 accent-tinta" aria-label="Hora del pronóstico" />
-            <span className="dato w-44 text-right text-[15px]">{meta.horas[hora]?.lima}
-              <span className="ml-2 text-puna">{hora < refIdx ? 'pasado' : hora === refIdx ? 'ahora' : `+${hora - refIdx} h`}</span></span>
-          </div>
-        )}
-        <Operacion alTerminar={cargar} />
-      </section>
+      </div>
     </div>
   );
 }

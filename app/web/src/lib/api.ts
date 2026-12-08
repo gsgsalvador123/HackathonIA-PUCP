@@ -31,6 +31,12 @@ export interface Meta {
   rangos: Record<string, [number, number]>; dominio: { lat: [number, number]; lon: [number, number] };
 }
 
+export interface Escena {
+  corrida: number; fuente: string; hora: number; utc: string; lima: string; filas: number; cols: number;
+  lat: [number, number]; lon: [number, number];
+  dem: number[]; t: number[]; rh: number[]; u: number[]; v: number[]; t_base: number[]; riesgo: number[];
+}
+
 export interface Productor {
   id: number; nombre: string; telefono: string; idioma: string; activo: boolean; consentimiento: string | null;
   registrado: string; estado_bot: string; parcelas: { id: number; nombre: string; variedad: string; altitud: number }[];
@@ -46,6 +52,29 @@ export interface Heladas {
 export interface CorridaHist {
   id: number; fuente: string; nota: string; estado: string; referencia: string; desde: string; hasta: string; creado: string;
   niveles: Record<Nivel, number>; niveles_sin_modelo: Record<Nivel, number>; heladas: number;
+}
+
+export interface Visita extends Parcela {
+  reportes_pendientes: number; distancia_km: number; prioridad: number; motivos: string[]; tendencia: number; pidio_hablar: boolean;
+}
+
+export interface Reporte {
+  id: number; parcela_id: number | null; lat: number; lon: number; tipo: string; estado: string; foto: boolean; creado: string;
+  diagnostico: string | null; agricultor: string | null; telefono: string | null; caserio: string | null; distrito: string | null;
+  altitud: number | null; celda: [number, number] | null; variedad: string | null; nivel: Nivel | null; porque: string | null;
+  mensaje: string | null;
+}
+
+export interface Resumen {
+  corrida_lima: string | null; fecha: string;
+  pendientes: { tipo: 'fotos' | 'helada' | 'visitas'; n: number; titulo: string; texto: string; accion: string; href: string }[];
+  dias: { etiqueta: string; ALTO: number; MEDIO: number; BAJO: number }[]; frase: string; visitas: Visita[];
+  bot: { alertas: number; pidieron_hablar: number; eventos: { texto: string; t: string; urgente: boolean }[] };
+}
+
+export interface MsgWA {
+  dir: 'in' | 'out'; texto: string; t: string; clave: string | null;
+  extra: { imagen?: string; pie?: string; botones?: string[]; lista?: string[]; llamar?: string; en_cola?: boolean; foto?: boolean };
 }
 
 export class ApiError extends Error {
@@ -64,7 +93,7 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
       const j = await r.json();
       msg = typeof j.detail === 'string' ? j.detail : Array.isArray(j.detail) ? 'Revisa los datos del formulario' : msg;
     } catch { /* sin cuerpo */ }
-    if (r.status === 401 && typeof window !== 'undefined' && !path.includes('/auth/')) window.location.href = '/login';
+    if (r.status === 401 && typeof window !== 'undefined' && !path.includes('/auth/')) window.location.href = '/inicio';
     throw new ApiError(r.status, msg);
   }
   return r.json() as Promise<T>;
@@ -86,16 +115,19 @@ export const api = {
   nuevaCorrida: (modo: string, desde?: string, hasta?: string) =>
     post<{ id: number | null; nota: string; en_proceso: boolean }>('/api/corridas', { modo, desde, hasta }),
   comparador: () => req<{ pares: { parcela: Parcela; modelo: Resultado; base: Resultado }[] }>('/api/comparador'),
-  visitas: () => req<(Parcela & { reportes_pendientes: number; distancia_km: number; prioridad: number })[]>('/api/tecnico/visitas'),
-  reportes: () => req<{ id: number; parcela_id: number | null; tipo: string; estado: string; foto: boolean; creado: string }[]>('/api/reportes'),
+  visitas: () => req<Visita[]>('/api/tecnico/visitas'),
+  resumen: () => req<Resumen>('/api/resumen'),
+  reportes: () => req<Reporte[]>('/api/reportes'),
+  vecinos: (id: number) => req<{ n: number; rumbo_viento: number; distancias_km: number[] }>(`/api/reportes/${id}/vecinos`),
   reportesGeo: () => req<GeoJSON.FeatureCollection>('/api/reportes/geo'),
-  validar: (id: number, estado: 'confirmado' | 'descartado') =>
-    patch<{ ok: boolean; alertas_vecinales: { parcela_id: number; distancia_km: number }[] }>(`/api/reportes/${id}`, { estado }),
+  validar: (id: number, estado: 'confirmado' | 'descartado' | 'otra_foto', d: { nota?: string; visita?: string; avisar_vecinos?: boolean } = {}) =>
+    patch<{ ok: boolean; alertas_vecinales: { parcela_id: number; distancia_km: number }[] }>(`/api/reportes/${id}`, { estado, ...d }),
   enviarAlertas: (todas = false) => post<{ enviadas: number }>(`/api/alertas/enviar?todas=${todas}`, {}),
   simular: (telefono: string, texto: string, extra: { lat?: number; lon?: number; foto?: boolean } = {}) =>
     post<{ respuestas: string[] }>('/api/simulador/mensaje', { telefono, texto, ...extra }),
   conversacion: (telefono: string) =>
-    req<{ dir: 'in' | 'out'; texto: string; t: string }[]>(`/api/simulador/conversacion?telefono=${encodeURIComponent(telefono)}`),
+    req<MsgWA[]>(`/api/simulador/conversacion?telefono=${encodeURIComponent(telefono)}`),
+  escenario: (telefono: string, tipo: string) => post<{ ok?: boolean }>('/api/simulador/escenario', { telefono, tipo }),
   productores: () => req<Productor[]>('/api/agricultores'),
   crearProductor: (d: { nombre: string; telefono: string; idioma: string; consentimiento: boolean }) => post<Productor>('/api/agricultores', d),
   editarProductor: (id: number, d: Partial<{ nombre: string; idioma: string; activo: boolean }>) => patch<Productor>(`/api/agricultores/${id}`, d),
@@ -107,6 +139,8 @@ export const api = {
   heladas: () => req<Heladas>('/api/heladas'),
   historial: () => req<CorridaHist[]>('/api/historial'),
   contornos: () => req<GeoJSON.FeatureCollection>('/api/relieve/contornos'),
+  escena: (id = 0, hora?: number) => req<Escena>(`/api/corridas/${id}/escena${hora != null ? `?hora=${hora}` : ''}`),
+  escenaPublica: () => req<Escena>('/api/publico/escena'),
 };
 
 export const mapaUrl = (corrida: number, capa: string, hora: number, fuente: 'modelo' | 'base' = 'modelo') =>
@@ -114,10 +148,10 @@ export const mapaUrl = (corrida: number, capa: string, hora: number, fuente: 'mo
     ? `/api/corridas/${corrida}/heladas.png?noche=${capa.split(':')[1]}&fuente=${fuente}`
     : `/api/corridas/${corrida}/mapa.png?capa=${capa}&hora=${hora}&fuente=${fuente}`;
 
-export const NIVEL_UI: Record<Nivel, { texto: string; corto: string; color: string; fondo: string; hex: string }> = {
-  APLICAR: { texto: 'Conviene aplicar', corto: 'Aplicar', color: 'text-alto', fondo: 'bg-alto-claro', hex: '#B23A22' },
-  VIGILAR: { texto: 'Vigilar la chacra', corto: 'Vigilar', color: 'text-medio', fondo: 'bg-medio-claro', hex: '#BF8418' },
-  'NO HACE FALTA': { texto: 'No hace falta aplicar', corto: 'Sin riesgo', color: 'text-bajo', fondo: 'bg-bajo-claro', hex: '#4C7A4D' },
+export const NIVEL_UI: Record<Nivel, { texto: string; corto: string; color: string; fondo: string; hex: string; forma: string }> = {
+  APLICAR: { texto: 'ALTO · conviene aplicar', corto: 'ALTO', color: 'text-alto', fondo: 'bg-alto-claro', hex: '#FF6B5B', forma: '▲' },
+  VIGILAR: { texto: 'MEDIO · vigilar', corto: 'MEDIO', color: 'text-medio', fondo: 'bg-medio-claro', hex: '#FBBF24', forma: '●' },
+  'NO HACE FALTA': { texto: 'BAJO · no hace falta', corto: 'BAJO', color: 'text-bajo', fondo: 'bg-bajo-claro', hex: '#34D399', forma: '✓' },
 };
 
 export const VARIEDADES: Record<string, string> = { yungay: 'Yungay', canchan: 'Canchán', unica: 'Única', nativa: 'Nativa', otra: 'Otra' };

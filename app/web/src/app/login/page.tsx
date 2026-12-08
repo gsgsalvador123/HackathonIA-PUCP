@@ -1,9 +1,13 @@
 'use client';
 
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { api, ApiError } from '@/lib/api';
+import { useEffect, useState } from 'react';
+import { api, ApiError, type Escena } from '@/lib/api';
 import { Error as Err, Marca } from '@/components/ui';
+
+const Relieve3D = dynamic(() => import('@/components/Relieve3D'), { ssr: false });
 
 export default function Login() {
   const router = useRouter();
@@ -11,6 +15,9 @@ export default function Login() {
   const [pw, setPw] = useState('');
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
+  const [escena, setEscena] = useState<Escena | null>(null);
+
+  useEffect(() => { api.escenaPublica().then(setEscena).catch(() => null); }, []);
 
   const entrar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,33 +28,38 @@ export default function Login() {
   };
 
   return (
-    <div className="grid min-h-screen bg-papel lg:grid-cols-[1.25fr_1fr]">
-      <section className="relative hidden overflow-hidden border-r border-puna-linea bg-nieve lg:block">
-        <img src="/relieve.svg" alt="" className="absolute inset-0 h-full w-full object-cover" />
-        <div className="absolute left-10 top-10 flex items-center gap-2 rounded bg-papel/90 px-3 py-2"><Marca className="h-8 w-8" />
-          <span className="font-rotulo text-2xl font-bold">RanchaAlerta</span></div>
-        <div className="absolute bottom-10 left-10 max-w-md rounded border border-puna-linea bg-papel/95 p-6 shadow-hoja">
-          <p className="font-rotulo text-[40px] font-semibold leading-[1.05]">El clima de cada chacra, no el de toda la provincia.</p>
-          <p className="mt-4 text-[15px] leading-relaxed text-tinta-suave">
-            Estas curvas son el relieve real entre Huaraz y Yungay, de 115 a 5 780 m. Nuestro modelo usa ese relieve para
-            bajar el pronóstico global de 27 km a celdas de 3 km y avisar a tiempo de la rancha y las heladas.
+    <div className="relative grid min-h-screen lg:grid-cols-[1.3fr_1fr]">
+      <section className="relative hidden overflow-hidden border-r border-puna-linea lg:block">
+        {escena
+          ? <div className="absolute inset-0"><Relieve3D escena={escena} capa="relieve" className="h-full w-full" interactivo={false} lectura={false} /></div>
+          : <img src="/relieve.svg" alt="" className="absolute inset-0 h-full w-full object-cover opacity-20 invert" />}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-nieve via-transparent to-nieve/40" />
+        <Link href="/inicio" className="absolute left-10 top-8 flex items-center gap-2">
+          <Marca className="h-8 w-8" />
+          <span className="text-[22px] font-extrabold tracking-[-0.02em]">RanchaAlerta</span>
+        </Link>
+        <div className="absolute bottom-12 left-10 max-w-lg animate-subir">
+          <p className="rotulo-mono text-curva">Callejón de Huaylas, Áncash</p>
+          <p className="mt-4 text-[44px] font-extrabold leading-[1] tracking-[-0.035em]">El clima de cada chacra, no el de toda la provincia.</p>
+          <p className="mt-5 text-[16px] leading-relaxed text-tinta-suave">
+            Estos son los cerros y valles reales entre Huaraz y Yungay. Con ellos calculamos el clima de cada chacra para avisar
+            a tiempo de la rancha y las heladas.
           </p>
         </div>
-        <p className="topo absolute right-10 top-[30%] bg-nieve/80 px-1 text-[17px] text-curva">Cordillera Blanca</p>
-        <p className="topo absolute left-[30%] top-[48%] bg-nieve/80 px-1 text-[17px] text-curva">Callejón de Huaylas</p>
       </section>
       <section className="flex items-center justify-center px-6 py-12">
-        <form onSubmit={entrar} className="w-full max-w-[360px]">
-          <div className="mb-10 flex items-center gap-2 lg:hidden"><Marca /><span className="font-rotulo text-xl font-bold">RanchaAlerta</span></div>
-          <h1>Entrar al panel</h1>
-          <p className="mt-1 text-puna">Para asociaciones, técnicos de campo y coordinadores.</p>
-          <label className="mt-8 block font-rotulo text-[15px] font-medium" htmlFor="email">Correo</label>
-          <input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} className="campo mt-1" />
-          <label className="mt-4 block font-rotulo text-[15px] font-medium" htmlFor="pw">Contraseña</label>
-          <input id="pw" type="password" autoComplete="current-password" required value={pw} onChange={(e) => setPw(e.target.value)} className="campo mt-1" />
+        <form onSubmit={entrar} className="hoja w-full max-w-[380px] animate-subir p-8">
+          <Link href="/inicio" className="mb-8 flex items-center gap-2 lg:hidden"><Marca /><span className="text-xl font-extrabold">RanchaAlerta</span></Link>
+          <p className="rotulo-mono text-puna">Panel para instituciones</p>
+          <h1 className="mt-2">Entrar</h1>
+          <p className="mt-1 text-[14px] text-puna">Para asociaciones, técnicos de campo y coordinadores.</p>
+          <label className="mt-8 block rotulo-mono text-tinta-suave" htmlFor="email">Correo</label>
+          <input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} className="campo mt-2" />
+          <label className="mt-5 block rotulo-mono text-tinta-suave" htmlFor="pw">Contraseña</label>
+          <input id="pw" type="password" autoComplete="current-password" required value={pw} onChange={(e) => setPw(e.target.value)} className="campo mt-2" />
           {error && <div className="mt-4"><Err texto={error} /></div>}
-          <button type="submit" disabled={cargando} className="boton-tinta mt-6 w-full py-2.5">{cargando ? 'Entrando' : 'Entrar'}</button>
-          <p className="mt-8 text-xs leading-relaxed text-puna">Índice de riesgo agronómico. Los avisos meteorológicos oficiales son del Senamhi.</p>
+          <button type="submit" disabled={cargando} className="boton-tinta mt-7 w-full !py-3">{cargando ? 'Entrando…' : 'Entrar →'}</button>
+          <p className="mt-8 text-[13px] leading-relaxed text-puna">Índice de riesgo agronómico. Los avisos meteorológicos oficiales son del Senamhi.</p>
         </form>
       </section>
     </div>

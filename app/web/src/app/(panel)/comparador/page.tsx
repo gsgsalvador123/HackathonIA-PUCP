@@ -38,12 +38,12 @@ export default function Comparador() {
         <div className="inline-flex rounded border border-puna-linea bg-papel p-0.5">
           {CAPAS.map(([id, l]) => (
             <button key={id} onClick={() => setCapa(id)} aria-pressed={capa === id}
-              className={`rounded-[3px] px-3 py-1.5 font-rotulo text-[15px] ${capa === id ? 'bg-tinta text-papel' : 'text-puna hover:text-tinta'}`}>{l}</button>
+              className={`rounded-[3px] px-3 py-1.5 font-rotulo text-[15px] ${capa === id ? 'bg-curva text-nieve font-semibold' : 'text-puna hover:text-tinta'}`}>{l}</button>
           ))}
         </div>
         {capa !== 'riesgo' && (
           <label className="flex flex-1 items-center gap-3">
-            <input type="range" min={0} max={meta.horas.length - 1} value={hora} onChange={(e) => setHora(+e.target.value)} className="w-full max-w-md accent-tinta" aria-label="Hora" />
+            <input type="range" min={0} max={meta.horas.length - 1} value={hora} onChange={(e) => setHora(+e.target.value)} className="w-full max-w-md accent-curva" aria-label="Hora" />
             <span className="dato">{meta.horas[hora]?.lima}</span>
           </label>
         )}

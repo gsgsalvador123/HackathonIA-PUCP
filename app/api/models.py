@@ -155,6 +155,7 @@ class Mensaje(Base):
     plantilla: Mapped[str | None] = mapped_column(String(40), nullable=True)
     texto: Mapped[str] = mapped_column(Text)
     costo_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    extra: Mapped[dict | None] = mapped_column(JSON, nullable=True)   # imagen, pie, botones, en_cola
     creado: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=ahora)
 
 

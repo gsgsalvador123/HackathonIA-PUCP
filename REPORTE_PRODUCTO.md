@@ -1,4 +1,4 @@
-# Reporte del producto · [Nombre del equipo]
+# Reporte del producto · Los Prompteros
 
 **Integrantes:** [Nombre 1], [Nombre 2], [Nombre 3], [Nombre 4]
 **Producto:** RanchaAlerta. Se ejecuta en local, ver [README](README.md) (plan de despliegue en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md))
@@ -11,19 +11,19 @@
 Un **ensamble de redes convolucionales de doble entrada** con pesos por variable:
 - **Rama gruesa:** convoluciones sobre los 17×13 del GFS, que ven la costa y la Amazonía, proyectadas a la grilla de 3 km con `grid_sample` y las coordenadas reales.
 - **Rama fina:** relieve y sus derivados (DEM, desnivel frente al relieve suavizado, pendiente, orientación, TPI multiescala, lat/lon), climatología horaria, una base física (GFS interpolado con corrección de T por altura, γ ajustado = 3.4 K/km) y la hora (sin/cos).
-- **Miembros:** redes ligeras con contexto t−2…t+1 y una **U-Net residual** de 3 niveles (GroupNorm, EMA de pesos, dropout). La U-Net es mejor en humedad y las redes ligeras en temperatura; el ensamble elige pesos por variable.
-- **Salida:** según el miembro, la anomalía respecto de la climatología horaria o la **corrección sobre una base física** (GFS interpolado con T corregida por altura). La segunda generaliza mejor al cambio de estación: en la U-Net sube la validación +0.016 y el leaderboard pasó de 0.495 a 0.507.
-- **Pérdida:** MSE.
+- **Miembros:** diez familias: redes ligeras de doble rama con contexto t−2…t+1, **redes residuales dilatadas** a resolución completa (DilNet), **U-Net residuales** de 3 niveles y variantes que reciben la secuencia diaria completa del GFS. El ensamble elige pesos por variable y, para la temperatura, por hora UTC.
+- **Salida:** según el miembro, la anomalía respecto de la climatología horaria o la **corrección sobre una base física** (GFS interpolado con T corregida por altura). La segunda generaliza mejor al cambio de estación: en la U-Net sube la validación +0.016 y el leaderboard pasó de 0.495 a 0.507. Nueve de las diez familias usan la base física.
+- **Pérdida:** MSE o la métrica oficial por lote, según el miembro.
 - **Entrenamiento:** se muestrean más las horas recientes (τ = 45 días), porque julio–agosto se parece más a junio que a febrero (validación adversarial: AUC 0.99 train vs. test).
-- **Validación:** corte temporal (val 16–30 jun, train < 15 jun, un día de separación), confirmada en dos folds más (1–14 jun, 16–31 may) con la métrica oficial. El modelo final se reentrena con el 100 % del train y promedia 5–10 semillas por miembro.
+- **Validación:** corte temporal (val 16–30 jun, train < 15 jun, un día de separación) y un fold con 15 días de separación (train ≤ 31 may), como el test; confirmada en otros periodos con la métrica oficial. Los pesos del ensamble se ajustan con las predicciones fuera de muestra de ambos folds. El modelo final se reentrena con el 100 % del train, corta en la época validada y promedia 2–6 semillas por miembro.
 
 | | |
 |---|---|
-| Arquitectura | Ensamble de 44 redes con pesos por variable: 20 de doble rama con contexto t−2…t+1 (0.14 M c/u), 20 de doble rama anchas (0.5 M c/u) y 4 U-Net residuales (5.7 M c/u). 20 predicen la anomalía sobre la climatología y 24 la corrección sobre una base física (GFS interpolado + corrección de T por altura) |
-| Parámetros / tamaño de los pesos | ≈ 36 M parámetros · 78 MB en fp16 (`models/`) |
-| Score en el leaderboard público | **0.507** (starter: 0.428; una sola arquitectura con 10 semillas: 0.479) |
-| Score en tu validación local | 0.493 en F1, 16–30 jun (starter: 0.436) |
-| Tiempo de inferencia (24 horas de pronóstico) y hardware | ~7 s en la CPU de una laptop (30 h de GFS, incluye el contexto temporal) |
+| Arquitectura | Ensamble de 41 redes en 10 familias con pesos por variable (y por hora para T): redes ligeras de doble rama, redes residuales dilatadas (DilNet, ~1 M de parámetros), U-Net residuales anchas (w64) y variantes con la secuencia diaria del GFS. 9 familias predicen la corrección sobre una base física y 1 la anomalía sobre la climatología |
+| Parámetros / tamaño de los pesos | 90 MB en `models/` (convoluciones en int8 por canal con escala fp16; el resto en fp16) |
+| Score en el leaderboard público | **0.516** (starter: 0.428; una sola arquitectura con 10 semillas: 0.479) |
+| Score en tu validación local | 0.504 en F1 (16–30 jun) y 0.473 en G1 (15 días de separación); starter: 0.436 en F1 |
+| Tiempo de inferencia y hardware | ~3 min por corrida completa en CPU (5 días de GFS horario, descarga incluida). Prueba de consistencia app vs. entrenamiento: diferencia máxima 1.5e-4 |
 
 ## 2. ¿Para quién es y qué problema le resuelve?
 
