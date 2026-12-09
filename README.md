@@ -18,7 +18,7 @@ En la Cordillera Blanca, a la misma hora, un valle y una chacra en la puna puede
 
 > Índice de riesgo **agronómico**, no aviso meteorológico (los avisos oficiales son del Senamhi). Recomienda solo el **momento** de aplicar, nunca productos ni dosis.
 
-**Video pitch:** _[pendiente]_
+**Video pitch:** https://youtu.be/EMwmojXVG_Y
 
 **Equipo Los Prompteros:** Joseph Romero Huahuasonco, Gonzalo Salvador Guevara, Carlos Junior Villareal Bautista y Anthony Josue Erazo.
 
