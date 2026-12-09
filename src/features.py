@@ -170,6 +170,19 @@ def add_derived(X: np.ndarray) -> np.ndarray:
 # ---------------------------------------------------------------------------
 # Geometría solar (física, a partir de la fecha y el relieve oficiales)
 # ---------------------------------------------------------------------------
+def orografia(It0, It1, static):
+    """Viento del GFS interpolado contra el relieve (n, 5, 70, 35): componente que sube la ladera
+    U·∂z/∂x + V·∂z/∂y en t y t−1, con el relieve fino y con el suavizado 9×9, y |viento|·TPI9 en km (exposición:
+    crestas vs. valles). It0, It1: GFS interpolado (n, 70, 35, 4) en t y t−1; fila 0 = sur."""
+    dem = static['dem'].astype(np.float32)
+    gy, gx = np.gradient(dem, 3000.0)                     # gy hacia el norte, gx hacia el este
+    gys, gxs = np.gradient(smooth(dem, 9), 3000.0)
+    tpi = (dem - smooth(dem, 9)) / 1000.0
+    U0, V0, U1, V1 = It0[..., 2], It0[..., 3], It1[..., 2], It1[..., 3]
+    f = [U0 * gx + V0 * gy, U1 * gx + V1 * gy, U0 * gxs + V0 * gys, U1 * gxs + V1 * gys, np.hypot(U0, V0) * tpi]
+    return np.stack(f, 1).astype(np.float32)
+
+
 def solar(t: np.ndarray, static: dict) -> np.ndarray:
     """(N, 3, 70, 35): cos(cenit) horizontal, iluminación sobre la ladera (pendiente y orientación del DEM)
     e insolación diaria relativa en el techo de la atmósfera. Fórmulas de NOAA (precisión ~0.1°)."""

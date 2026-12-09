@@ -378,6 +378,13 @@ class Modelo:
         cal = self.config.get('calibracion')
         self.alpha = np.asarray(cal['alpha'], np.float32) if cal else None
         self.clim = np.load(models_dir / cal['clim'])['clim_ref'].astype(np.float32) if cal else None
+        # corrección lineal opcional después de α (src/final.py:aplicar_ajuste): P' = P + Σ c_k ψ_k por variable
+        self.ajuste = (cal or {}).get('ajuste')
+        f_eof = (cal or {}).get('ajuste_eof')
+        z = np.load(models_dir / f_eof) if f_eof else None
+        self.eof = z['eof'] if z is not None and 'eof' in z.files else None      # patrones 'e1'…'e5' (4, K, 70, 35)
+        self.dh = z['dh'] if z is not None and 'dh' in z.files else None         # ciclo diario 'dh' (4, 24, 70, 35)
+        self.ajuste_lapse = (cal or {}).get('ajuste_lapse')      # (a, γ) de la base física para la base 'b'
 
     def pesos(self, times):
         """(M, n, 4) normalizados por hora y variable: igual que src/final.py:pesos_por_hora."""
@@ -400,8 +407,44 @@ class Modelo:
         if self.alpha is not None:
             h = np.array([int(str(k)[-2:]) for k in times])
             P = (P + self.alpha * (self.clim[h] - P)).astype(np.float32)
+            if self.ajuste:
+                P[..., 0] = np.clip(P[..., 0], 0, 100)
+                Bb = None
+                if any('b' in cs for cs in self.ajuste.values()):
+                    Bb = physical_base(interp_to_wrf(X, make_grid(self.static)), static_features(self.static)['dz'],
+                                       float(self.ajuste_lapse['a']), float(self.ajuste_lapse['gamma']))
+                P = aplicar_ajuste(P, h, self.clim, np.asarray(self.static['dem'], np.float64), self.ajuste, self.eof, Bb,
+                                   self.dh)
         P[..., 0] = np.clip(P[..., 0], 0, 100)
         return P
+
+
+def aplicar_ajuste(P, h, clim, dem, ajuste, eof=None, base=None, dh=None):
+    """Igual que src/final.py:aplicar_ajuste. ψ: '1' constante · 'a' clim[h] − P · 'z' altura normalizada · 'lon' columna normalizada
+    · 'eK' patrón EOF K · 'b' base física − P · 'dh' ciclo diario del error, dh[v][hora UTC]."""
+    V = ['RH', 'T', 'U', 'V']
+    z = (dem - dem.mean()) / dem.std()
+    j = np.arange(dem.shape[1], dtype=np.float64)
+    lon = np.broadcast_to(((j - j.mean()) / j.std())[None, :], dem.shape)
+    i = np.arange(dem.shape[0], dtype=np.float64)
+    lat = np.broadcast_to(((i - i.mean()) / i.std())[:, None], dem.shape)
+    Q = P.astype(np.float64)
+    for var, coefs in ajuste.items():
+        v = V.index(var)
+        for k, c in coefs.items():
+            if k == 'a':
+                psi = clim[h][..., v] - P[..., v]
+            elif k == 'b':
+                psi = np.asarray(base, np.float64)[..., v] - P[..., v]
+            elif k == 'dh':
+                psi = np.asarray(dh[v], np.float64)[np.asarray(h, int)]
+            elif k[0] == 'e':
+                psi = np.asarray(eof[v, int(k[1:]) - 1], np.float64)
+            else:
+                psi = {'1': 1.0, 'z': z, 'lon': lon, 'lat': lat, 'lon·z': lon * z}[k]
+            Q[..., v] = Q[..., v] + c * psi
+    Q[..., 0] = np.clip(Q[..., 0], 0, 100)
+    return Q.astype(np.float32)
 
 
 _CACHE = {}

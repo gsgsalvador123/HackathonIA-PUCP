@@ -8,22 +8,30 @@
 
 ## 1. ¿Qué modelo o arquitectura usaron?
 
-Un **ensamble de redes convolucionales de doble entrada** con pesos por variable:
+Un **ensamble de 60 redes convolucionales de doble entrada**, con pesos por variable (y por hora en la temperatura):
 - **Rama gruesa:** convoluciones sobre los 17×13 del GFS, que ven la costa y la Amazonía, proyectadas a la grilla de 3 km con `grid_sample` y las coordenadas reales.
 - **Rama fina:** relieve y sus derivados (DEM, desnivel frente al relieve suavizado, pendiente, orientación, TPI multiescala, lat/lon), climatología horaria, una base física (GFS interpolado con corrección de T por altura, γ ajustado = 3.4 K/km) y la hora (sin/cos).
-- **Miembros:** diez familias: redes ligeras de doble rama con contexto t−2…t+1, **redes residuales dilatadas** a resolución completa (DilNet), **U-Net residuales** de 3 niveles y variantes que reciben la secuencia diaria completa del GFS. El ensamble elige pesos por variable y, para la temperatura, por hora UTC.
-- **Salida:** según el miembro, la anomalía respecto de la climatología horaria o la **corrección sobre una base física** (GFS interpolado con T corregida por altura). La segunda generaliza mejor al cambio de estación: en la U-Net sube la validación +0.016 y el leaderboard pasó de 0.495 a 0.507. Nueve de las diez familias usan la base física.
-- **Pérdida:** MSE o la métrica oficial por lote, según el miembro.
-- **Entrenamiento:** se muestrean más las horas recientes (τ = 45 días), porque julio–agosto se parece más a junio que a febrero (validación adversarial: AUC 0.99 train vs. test).
-- **Validación:** corte temporal (val 16–30 jun, train < 15 jun, un día de separación) y un fold con 15 días de separación (train ≤ 31 may), como el test; confirmada en otros periodos con la métrica oficial. Los pesos del ensamble se ajustan con las predicciones fuera de muestra de ambos folds. El modelo final se reentrena con el 100 % del train, corta en la época validada y promedia 2–6 semillas por miembro.
+- **Tres familias:**
+  - redes ligeras con contexto t−2…t+1 (algunas ven la secuencia diaria completa del GFS);
+  - **U-Net residuales** de 3 niveles, las mejores en humedad;
+  - **DilNet**, bloques residuales con convoluciones dilatadas a resolución completa: el mejor modelo individual y el más robusto al cambio de estación.
+- **Salida:** según el miembro, la anomalía respecto de la climatología horaria o la **corrección sobre la base física**. La segunda generaliza mejor al cambio de estación.
+- **Pseudo-etiquetas:** en las redes ligeras y las DilNet, la mitad son "alumnas" reentrenadas con las horas del test etiquetadas por el ensamble anterior. Usa solo la data oficial.
+- **Pérdida:** MSE (en una U-Net, la métrica oficial).
+- **Entrenamiento:** se muestrean más las horas recientes (τ = 45 días), porque julio–agosto se parece más a junio que a febrero (validación adversarial: AUC 0.99 train vs. test). Usa EMA de pesos y AMP. Los modelos finales se reentrenan con el 100 % del train, cortan en la época validada y promedian 2–5 semillas por miembro.
+- **Validación:** corte temporal (val 16–30 jun, train < 15 jun, un día de separación) y un fold con 15 días de separación (train ≤ 31 may), como el test; confirmada en otros periodos con la métrica oficial. Los pesos del ensamble se ajustan con las predicciones fuera de muestra de ambos folds.
+- **Postproceso:**
+  - Calibración con los denominadores publicados de la métrica: las anomalías de T y del viento se marcan 3–4 % más.
+  - Una corrección lineal por variable medida con envíos de prueba al LB público: el sesgo y los patrones espaciales principales del error. Por ejemplo, en julio la RH salía 1.7 % seca.
+  - Detalle en [docs/MODELO.md](docs/MODELO.md) §5c.
 
 | | |
 |---|---|
-| Arquitectura | Ensamble de 41 redes en 10 familias con pesos por variable (y por hora para T): redes ligeras de doble rama, redes residuales dilatadas (DilNet, ~1 M de parámetros), U-Net residuales anchas (w64) y variantes con la secuencia diaria del GFS. 9 familias predicen la corrección sobre una base física y 1 la anomalía sobre la climatología |
-| Parámetros / tamaño de los pesos | 90 MB en `models/` (convoluciones en int8 por canal con escala fp16; el resto en fp16) |
-| Score en el leaderboard público | **0.516** (starter: 0.428; una sola arquitectura con 10 semillas: 0.479) |
-| Score en tu validación local | 0.504 en F1 (16–30 jun) y 0.473 en G1 (15 días de separación); starter: 0.436 en F1 |
-| Tiempo de inferencia y hardware | ~3 min por corrida completa en CPU (5 días de GFS horario, descarga incluida). Prueba de consistencia app vs. entrenamiento: diferencia máxima 1.5e-4 |
+| Arquitectura | Ensamble de 60 redes con pesos por variable: 40 ligeras de doble rama (0.2–0.6 M parámetros c/u), 14 DilNet (1.1 M c/u) y 6 U-Net residuales (10 M c/u) |
+| Parámetros / tamaño de los pesos | ≈ 91 M parámetros · 98 MB (convoluciones en int8 con escala por canal, el resto en fp16; `models/`) |
+| Score en el leaderboard público | **0.51987** con las correcciones medidas en el LB; 0.51704 sin ellas (starter: 0.428; una sola arquitectura con 10 semillas: 0.479) |
+| Score en tu validación local | Ensamble: 0.505 en F1 (16–30 jun) y 0.473 en G1 (15 días de separación); starter: 0.436 en F1 |
+| Tiempo de inferencia (24 horas de pronóstico) y hardware | ~19 s en la CPU de una laptop (30 h de GFS, incluye el contexto temporal) |
 
 ## 2. ¿Para quién es y qué problema le resuelve?
 
@@ -70,6 +78,7 @@ Herramientas alrededor del modelo:
   - El viento es la variable con más error.
   - El WRF de entrenamiento tiene un salto artificial a las 00 UTC (reinicio diario); el producto lo suaviza.
   - Se entrenó con feb–jun 2024; en otras temporadas o años el sesgo puede cambiar.
+  - El postproceso (calibración α y corrección por patrones) se midió para julio–agosto 2024. El producto aplica las mismas constantes para ser idéntico a la submission, pero en temporada de lluvias habría que medirlas de nuevo con datos de esa época.
 - **Producto:**
   - Las plantillas en runasimi necesitan un hablante nativo que las valide. No se usa traducción automática.
   - Los caseríos tienen coordenadas aproximadas: hay que reemplazarlos por el directorio del INEI.

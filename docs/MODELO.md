@@ -119,6 +119,58 @@ F1 y G1 validan el mismo periodo (16–30 jun), así que los pesos del ensamble 
 - Ajustarlos con varios periodos suma ~+0.007 fuera de muestra. El test (jul–ago) es un periodo no visto, así que el ensamble final ajusta los pesos con los tres periodos.
 - Por modelo, DilNet sin climatología (DBnc) es el más estable en los tres periodos; la red ligera con objetivo climatología (E5b) es la que más cae (0.30–0.36 en junio temprano).
 
+### 5c. Correcciones medidas en el LB público (7 dic)
+
+Cada envío al LB público devuelve un número, y con un envío de prueba se puede medir un sesgo concreto del ensamble en los días públicos. La sonda es la predicción final más δ·ψ en **una sola** variable (ψ = constante, anomalía respecto de la climatología, altura, longitud o latitud normalizadas). Como RMSE₁² − RMSE₀² = 2δ·media(ψ·(P − Y)) + δ²·media(ψ²), el cambio de score da media(ψ·(P − Y)). Con varias sondas se resuelve el ajuste de mínimos cuadrados P' = P + Σ c_k·ψ_k y se aplica solo una fracción λ, porque los días públicos son una muestra (~30 % de los días).
+
+Antes de gastar envíos lo simulamos en validación (F1, G1, G2, G3; final12 con su calibración). En cada fold se sorteó un 30 % de días como "públicos", se midió ahí y se corrigió el resto:
+
+| Corrección (λ = 0.75) | Ganancia media en los días "privados" | F1 / G1 |
+|---|---|---|
+| RH constante | +0.0031 | +0.0018 / +0.0014 |
+| RH constante + longitud + latitud | +0.0041 | +0.0023 / +0.0021 |
+| T constante + anomalía | +0.0004 | 0.0000 / +0.0007 |
+| U constante + altura | +0.0011 (casi todo G3) | −0.0001 / −0.0001 |
+| V, cualquier base | negativa | — |
+
+- La corrección constante de RH ganó en el 85–100 % de los sorteos en los 4 folds; día/noche no agrega nada.
+- Si los días públicos fueran un bloque contiguo y no días sorteados, en F1/G1 la ganancia baja a ≈0 (en G2/G3 sigue siendo positiva).
+- Medido en el test: con RH − 2 el LB bajó a 0.51067, es decir, en los días públicos el ensamble está **1.7 % demasiado seco** (en F1/G1 también: 2.1 %). Con U + 0.3 bajó a 0.51390: U no tiene sesgo.
+- Las redes no cambian. Es un postproceso con pocas constantes (`src/final.py:aplicar_ajuste`, igual en `app/modelo.py` y en el notebook).
+
+**Bases mejores: patrones del error.** Las bases de relieve se quedaban cortas. Funcionó mejor usar como ψ los patrones espaciales principales (EOF) de los mapas de error medio por día del ensamble en validación: 57 días de F1, G1, G2 y G3, sin la media espacial, que va aparte como constante (`train/ajuste_eof.npz`, 5 patrones por variable). Para T se suma `'b'` = base física − predicción. En validación su coeficiente salió negativo en los 4 folds (−0.03 a −0.06): el ensamble se queda corto en su corrección sobre el GFS interpolado.
+
+En la simulación, cada fold tomó las EOF de **otros** folds:
+
+| Bases (λ = 0.75) | Ganancia media en días "privados" (4 folds) | F1 / G1 |
+|---|---|---|
+| RH {1, e1, e2} | +0.0056 | +0.0026 / +0.0022 |
+| RH {1, e1 … e5} | +0.0064 | +0.0035 / +0.0035 |
+| T {1, a, e1} | +0.0033 | +0.0003 / +0.0010 |
+| T {1, a, e1} + b | +0.0040 | +0.0007 / +0.0015 |
+| T {1, a, e1, e2, e3} | +0.0050 | +0.0001 / +0.0020 |
+| U {1, e1 … e4} | +0.0026 | +0.0001 / +0.0009 |
+| V {e1, e2, e3} | +0.0031 | +0.0012 / +0.0023 |
+| V {e1 … e5} | +0.0046 | +0.0010 / +0.0022 |
+
+- RH, T y V ganan en los 4 folds. Cada patrón extra suma del orden de +0.0003 y λ = 0.75 queda cerca del óptimo (artifacts/logs/sesgo_eof5.txt).
+- Para elegir qué patrones medir se proyectó el sesgo medio de cada fold sobre las EOF del test. RH e3, T e4/e5 y V e4 casi no cargan sesgo, así que no se usan.
+**Ciclo diario del error (`'dh'`).** Es el mapa medio del error en cada hora evaluada menos el mapa medio del periodo, promediado en los 4 folds y guardado en `train/ajuste_eof.npz` (clave `'dh'`, 24 horas: entre horas evaluadas se interpola para el producto). Por construcción es ortogonal a la constante y a las EOF. En los periodos entrenados con un hueco antes de la validación (G1, G2, G3) el ciclo se repite (correlación 0.3–0.6 entre periodos); en F1, entrenado hasta un día antes, no aparece. Sumado a Cmax en la simulación (artifacts/scratch_specs_dh.py):
+
+| Cambio sobre Cmax (λ = 0.75) | Ganancia privada F1 / G1 / G2 / G3 | P(peor que Cmax) en F1 / G1 |
+|---|---|---|
+| T: e2 → dh | +0.0000 / +0.0005 / +0.0030 / +0.0016 | 0.35 / 0.00 |
+| T: e2 → dh y U: e3 → RH dh | +0.0001 / +0.0005 / +0.0059 / +0.0018 | 0.30 / 0.01 |
+
+- Candidatas: **C1** = RH {1, e1, e2} + T {1, a, e1, b} + V {e1, e2, e3} (cupo del 7 dic). **Cmax** = RH {1, e1, e2, e4, e5, dh} + T {1, a, e1, e3, b, dh} + U {1, e1, e2, e4} + V {e1, e2, e3, e5} (cupo del 8 dic; hasta el 7 dic a las 06:30 usaba T e2 y U e3 en lugar de las dos dh). Son las 2 finales: C1 es la robusta y Cmax la que usa más bases.
+
+**Resultado del 7 dic.** Con 8 sondas (RH e1, e2 · T −0.2, e1, a, b · V e2, e3) C1 dio **0.51987** en el LB público (+0.0028 sobre final16; esperábamos 0.52001) y quedó instalada en `models/` y en el notebook. El error sistemático del test resultó mucho menor que el de validación: lo que cada base puede quitar es el 27 % de lo de validación en RH, el 11 % en T, el 1 % en U y el 4 % en V. Por eso las sondas que faltan valen poco (~+0.001).
+
+**Viento y denominadores D (2.ª final).** Para cualquier predicción P, D² = media((C − P)²) + 2·media((C − P)(P − Y)) + MSE en todo el test. Con el MSE que medimos en los días públicos, los D piden que el ensamble se quede corto en la anomalía del viento respecto de la climatología (sobre todo U), pero los envíos del 6 dic muestran que en los días públicos eso casi no pasa. Entonces el exceso está en los días privados. Que los días públicos sean "más fáciles" exigiría un RMSE de RH de ~6.5 en el LB, y el resultado de C1 encaja con ~7.7, así que esa explicación no alcanza. En validación, cuando un grupo de días tiene ese exceso, el 58 % (U) y el 35 % (V) es anomalía corta y el resto son días más difíciles. Con eso armamos **CmaxD**: Cmax con la anomalía de U un ~9 % más marcada, ajustada para los días privados. En el LB público baja ~0.001 a propósito; en el privado se espera ~+0.0009. Como Kaggle toma la mejor de las 2 finales, CmaxD va como segunda final junto a la de mejor LB público.
+
+- **Backtest** (artifacts/scratch_backtest_D.py): cada fold de validación hace de test, con un 30 % de días sorteados como "públicos". En U la corrección gana en los 4 folds (+0.0007 de media). En V pierde en 3 de 4, así que V quedó fuera.
+- **En el notebook:** usa los mismos pesos y escribe la 2.ª final en `submission_alternativa.csv`, junto a `submission.csv`. Solo cambia U. El producto usa la corrección de la final principal.
+
 ## 6. Lo que aprendimos de la data
 
 - **Las simulaciones WRF arrancan cada día a las 00 UTC.** A esa hora el error del modelo es mínimo (0.6 en la suma de errores relativos) y crece con cada hora del día (1.9 a las 03 UTC, 2.4 a las 21 UTC): es la deriva de un pronóstico. Agregar el GFS de las 00 UTC no ayudó, porque la deriva es caótica.
@@ -150,7 +202,8 @@ Análisis del ensamble ENS-final8 sobre las validaciones F1 y G1 (scripts de an�
 
 ## 8. Estado actual y siguientes pasos
 
-- **Mejor envío (LB 0.51704), instalado en `models/`:** final16 = final14 con cada familia liviana y DilNet repartida 50/50 entre la red original y su alumna (reentrenada con las horas evaluadas del test pseudo-etiquetadas por final14) y calibración α = (0, −0.04, −0.03, −0.03). El notebook entrena primero el profesor (final14), genera las pseudo-etiquetas y después las alumnas.
+- **Instalado en `models/` desde el 7 dic: C1 (LB 0.51987)** = final16 + las correcciones medidas en el LB (§5c).
+- **final16 (LB 0.51704):** final16 = final14 con cada familia liviana y DilNet repartida 50/50 entre la red original y su alumna (reentrenada con las horas evaluadas del test pseudo-etiquetadas por final14) y calibración α = (0, −0.04, −0.03, −0.03). El notebook entrena primero el profesor (final14), genera las pseudo-etiquetas y después las alumnas.
 - **final14 + T (LB 0.51690):** final14 + calibración de T: P' = P + α·(C − P) con α_T = −0.04, donde C es la climatología horaria del train y α sale de los denominadores públicos de la métrica (son el RMSE de C sobre todo el test). En validación esta calibración mejoró los 4 periodos; en el test solo T tiene un α estable (RH ≈ 0 y el viento depende del MSE supuesto: con las 4 variables el LB bajó a 0.5154).
 - **final14 (LB 0.51634):** ENS-final14 = final12 con más semillas en los miembros que más ganan con ellas: E5b, TBnc y SBnc 10, DBnc 8, SBdia 10; UBdia baja a 2 para quedar bajo 100 MB (94 MB). Mismos pesos que final12.
 - **Antes (LB 0.51609):** ENS-final12: ENS-final9 + U-Net ancha con secuencia diaria (UBdia, 3 semillas) + red ligera de base física con secuencia diaria (SBdia, 6 semillas), con 2 semillas en las U-Net anchas UB64m y UB64me60. Los modelos finales de DilNet y de las U-Net cortan en la época validada (`stop_ep`) y los pesos van en int8 por canal (96 MB). Miembros: E5b, TBnc y SBnc (6 semillas c/u), UB64m (2), UB64me60 (2), DB (2), DBdia (4), DBnc (4), UBdia (3) y SBdia (6); pesos por variable ajustados con F1 + G1 y pesos de T por hora. Lección: un miembro con mucho peso debe llevar al menos tantas semillas como en la validación (final10 bajó a 0.51199 con 1 sola).

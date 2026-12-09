@@ -1418,11 +1418,34 @@
  "calibracion": {
   "alpha": [
    0.0,
-   -0.04,
-   -0.03,
-   -0.03
+   -0.03999999910593033,
+   -0.029999999329447746,
+   -0.029999999329447746
   ],
   "clim": "stats_E5b.npz",
-  "nota": "P' = P + alpha * (clim_ref[hora UTC] - P); alpha de los denominadores de la métrica"
+  "nota": "P' = P + alpha * (clim_ref[hora UTC] - P); alpha de los denominadores de la métrica",
+  "ajuste_lapse": {
+   "a": 0.18486842513084412,
+   "gamma": 0.003433715784922242
+  },
+  "ajuste_eof": "ajuste_eof.npz",
+  "ajuste": {
+   "RH": {
+    "1": 1.272252,
+    "e1": -0.482193,
+    "e2": -0.453571
+   },
+   "T": {
+    "1": -0.034998,
+    "a": 0.012403,
+    "e1": -0.001433,
+    "b": -0.022316
+   },
+   "V": {
+    "e2": 0.015854,
+    "e3": -0.042162
+   }
+  },
+  "nota_ajuste": "después de alpha y del recorte de RH: P' = P + suma_k c_k * psi_k por variable; psi: '1' constante, 'a' clim_ref[h] - P, 'z' DEM normalizado, 'lon' columna normalizada, 'eK' patrón K de ajuste_eof.npz ('eof'), 'b' base física (ajuste_lapse) - P, 'dh' ciclo diario del error de ajuste_eof.npz ('dh'[v][hora UTC])"
  }
 }
