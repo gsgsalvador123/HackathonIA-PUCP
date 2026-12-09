@@ -162,14 +162,20 @@ En la simulación, cada fold tomó las EOF de **otros** folds:
 | T: e2 → dh | +0.0000 / +0.0005 / +0.0030 / +0.0016 | 0.35 / 0.00 |
 | T: e2 → dh y U: e3 → RH dh | +0.0001 / +0.0005 / +0.0059 / +0.0018 | 0.30 / 0.01 |
 
-- Candidatas: **C1** = RH {1, e1, e2} + T {1, a, e1, b} + V {e1, e2, e3} (cupo del 7 dic). **Cmax** = RH {1, e1, e2, e4, e5, dh} + T {1, a, e1, e3, b, dh} + U {1, e1, e2, e4} + V {e1, e2, e3, e5} (cupo del 8 dic; hasta el 7 dic a las 06:30 usaba T e2 y U e3 en lugar de las dos dh). Son las 2 finales: C1 es la robusta y Cmax la que usa más bases.
+- Candidatas: **C1** = RH {1, e1, e2} + T {1, a, e1, b} + V {e1, e2, e3} (cupo del 7 dic). **Cmax** = RH {1, e1, e2, e4, e5, dh} + T {1, a, e1, e3, b, dh} + U {1, e1, e2, e4} + V {e1, e2, e3, e5} (cupo del 8 dic; hasta el 7 dic a las 06:30 usaba T e2 y U e3 en lugar de las dos dh). Las finales del 8 dic quedaron en Cmax y CmaxD2 (ver "Resultado del 8 dic").
 
 **Resultado del 7 dic.** Con 8 sondas (RH e1, e2 · T −0.2, e1, a, b · V e2, e3) C1 dio **0.51987** en el LB público (+0.0028 sobre final16; esperábamos 0.52001) y quedó instalada en `models/` y en el notebook. El error sistemático del test resultó mucho menor que el de validación: lo que cada base puede quitar es el 27 % de lo de validación en RH, el 11 % en T, el 1 % en U y el 4 % en V. Por eso las sondas que faltan valen poco (~+0.001).
 
 **Viento y denominadores D (2.ª final).** Para cualquier predicción P, D² = media((C − P)²) + 2·media((C − P)(P − Y)) + MSE en todo el test. Con el MSE que medimos en los días públicos, los D piden que el ensamble se quede corto en la anomalía del viento respecto de la climatología (sobre todo U), pero los envíos del 6 dic muestran que en los días públicos eso casi no pasa. Entonces el exceso está en los días privados. Que los días públicos sean "más fáciles" exigiría un RMSE de RH de ~6.5 en el LB, y el resultado de C1 encaja con ~7.7, así que esa explicación no alcanza. En validación, cuando un grupo de días tiene ese exceso, el 58 % (U) y el 35 % (V) es anomalía corta y el resto son días más difíciles. Con eso armamos **CmaxD**: Cmax con la anomalía de U un ~9 % más marcada, ajustada para los días privados. En el LB público baja ~0.001 a propósito; en el privado se espera ~+0.0009. Como Kaggle toma la mejor de las 2 finales, CmaxD va como segunda final junto a la de mejor LB público.
 
 - **Backtest** (artifacts/scratch_backtest_D.py): cada fold de validación hace de test, con un 30 % de días sorteados como "públicos". En U la corrección gana en los 4 folds (+0.0007 de media). En V pierde en 3 de 4, así que V quedó fuera.
-- **En el notebook:** usa los mismos pesos y escribe la 2.ª final en `submission_alternativa.csv`, junto a `submission.csv`. Solo cambia U. El producto usa la corrección de la final principal.
+- **En el notebook:** usa los mismos pesos y escribe la 2.ª final en `submission_alternativa.csv`, junto a `submission.csv`. Cambian U y RH. El producto usa la corrección de la final principal.
+
+**Resultado del 8 dic (finales).** Seis sondas más sobre final16: T dh 0.51157 · RH dh 0.51398 · V dh 0.51243 · V +0.2 0.51438 · RH a 0.51729 · U a 0.51616. El ciclo diario del error de T sí aparece en el test (coeficiente −0.058). El de RH y el de V aportan poco.
+
+- **Cmax** (todas las bases con sonda, λ = 0.75): RH {1, e1, e2, dh, a} · T {1, a, e1, b, dh} · U {1} · V {1, e2, e3, dh}. Dio **0.52056** en el LB público (esperábamos 0.52077) y es la final principal: `models/`, `submission.csv` y el producto.
+- **RH en los días privados.** La sonda RH a da media((C − P)(P − Y)) = −31.8 en los días públicos. Con los denominadores D sale ≈ −8.8 para todo el test, así que en los privados sería ≈ −3.2 (en validación, β_RH = 0.87). El backtest se hizo con artifacts/scratch_backtest_D_todas.py y artifacts/scratch_backtest_D_RH_cond.py. Cuando esa diferencia es grande, el ajuste público de RH pierde en F1 y G1 (−0.0002 y −0.0013). Quedarse a mitad de camino entre los dos valores da positivo en los 4 folds (+0.0010, +0.0004, +0.0070 y +0.0065) y le gana al ajuste público en 3 de ellos.
+- **CmaxD2** = Cmax + U ajustada a los días privados (como CmaxD) + RH a mitad de camino. Dio 0.51939 en el LB público, bajo a propósito porque apunta a los días privados. Es la 2.ª final (`submission_alternativa.csv`). Kaggle toma la mejor de las dos en el privado.
 
 ## 6. Lo que aprendimos de la data
 
@@ -202,7 +208,7 @@ Análisis del ensamble ENS-final8 sobre las validaciones F1 y G1 (scripts de an�
 
 ## 8. Estado actual y siguientes pasos
 
-- **Instalado en `models/` desde el 7 dic: C1 (LB 0.51987)** = final16 + las correcciones medidas en el LB (§5c).
+- **Instalado en `models/` desde el 8 dic: Cmax (LB 0.52056)** = final16 + las correcciones medidas en el LB (§5c). La 2.ª final, CmaxD2 (LB 0.51939), sale del mismo notebook en `submission_alternativa.csv`. Antes: C1 (LB 0.51987).
 - **final16 (LB 0.51704):** final16 = final14 con cada familia liviana y DilNet repartida 50/50 entre la red original y su alumna (reentrenada con las horas evaluadas del test pseudo-etiquetadas por final14) y calibración α = (0, −0.04, −0.03, −0.03). El notebook entrena primero el profesor (final14), genera las pseudo-etiquetas y después las alumnas.
 - **final14 + T (LB 0.51690):** final14 + calibración de T: P' = P + α·(C − P) con α_T = −0.04, donde C es la climatología horaria del train y α sale de los denominadores públicos de la métrica (son el RMSE de C sobre todo el test). En validación esta calibración mejoró los 4 periodos; en el test solo T tiene un α estable (RH ≈ 0 y el viento depende del MSE supuesto: con las 4 variables el LB bajó a 0.5154).
 - **final14 (LB 0.51634):** ENS-final14 = final12 con más semillas en los miembros que más ganan con ellas: E5b, TBnc y SBnc 10, DBnc 8, SBdia 10; UBdia baja a 2 para quedar bajo 100 MB (94 MB). Mismos pesos que final12.

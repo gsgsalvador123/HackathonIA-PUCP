@@ -6,15 +6,15 @@ matplotlib==3.11.2
 torch==2.11.0
 lightgbm==4.7.0
 scikit-learn==1.9.1
-jupyter>=1.0
-kaggle
+jupyter==1.1.1
+kaggle==2.2.5
 # Producto (API)
-requests>=2.31
+requests==2.34.2
 fastapi==0.165.0
 uvicorn[standard]==0.55.0
 sqlalchemy==2.1.9
 pyjwt==2.15.1
 cryptography==51.0.0
-python-multipart
-httpx
-pytest
+python-multipart==0.0.34
+httpx==0.29.0
+pytest==9.2.0

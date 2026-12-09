@@ -18,7 +18,9 @@ En la Cordillera Blanca, a la misma hora, un valle y una chacra en la puna puede
 
 > Índice de riesgo **agronómico**, no aviso meteorológico (los avisos oficiales son del Senamhi). Recomienda solo el **momento** de aplicar, nunca productos ni dosis.
 
-**Video pitch:** _[pendiente]_ · **Integrantes:** _[pendiente]_
+**Video pitch:** _[pendiente]_
+
+**Equipo Los Prompteros:** Joseph Romero Huahuasonco, Gonzalo Salvador Guevara, Carlos Junior Villareal Bautista y Anthony Josue Erazo.
 
 ## El modelo
 
@@ -94,6 +96,7 @@ Abre http://localhost:3000: la portada (`/inicio`) muestra el relieve 3D con la 
 
 ## Licencias y uso de datos
 
+- **Código de este repositorio:** licencia MIT ([LICENSE](LICENSE)), © 2026 Los Prompteros.
 - **Data WRF de la competencia** (IA-PUCP, AIRE-ANDINO): solo uso académico y no comercial. No se incluye en el repositorio.
 - **Open-Meteo** (GFS y lluvia): plan gratis solo para uso no comercial (CC-BY 4.0).
 - **Mapa base:** Esri World Dark Gray y World Hillshade (© Esri, datos © OpenStreetMap).
